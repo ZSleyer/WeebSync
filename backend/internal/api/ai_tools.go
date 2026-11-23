@@ -265,7 +265,13 @@ func (s *Server) aiAiring(userID int64, days int) any {
 		}
 		return a < b
 	})
-	return map[string]any{"days": days, "watches": out}
+	res := map[string]any{"days": days}
+	if len(out) > aiMaxAiring {
+		res["truncated"], res["total"] = true, len(out)
+		out = out[:aiMaxAiring]
+	}
+	res["watches"] = out
+	return res
 }
 
 // ── series_seasons ──
@@ -411,7 +417,13 @@ func (s *Server) aiSeriesSeasons(ctx context.Context, userID int64, source strin
 	for _, n := range order {
 		out = append(out, *seasons[n])
 	}
-	return map[string]any{"series": title, "seasons": out}
+	res := map[string]any{"series": title}
+	if len(out) > aiMaxSeasons {
+		res["truncated"], res["total"] = true, len(out)
+		out = out[:aiMaxSeasons]
+	}
+	res["seasons"] = out
+	return res
 }
 
 // aiRelationChain walks AniList's prequel/sequel edges from one work and

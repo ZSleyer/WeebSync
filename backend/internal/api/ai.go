@@ -500,6 +500,14 @@ type aiWatchFields struct {
 	ReplaceOld bool `json:"replaceOld,omitempty"`
 }
 
+// Caps on what one tool result hands the model; a truncated result says so
+// (truncated + total) so the answer does not pass a cut list off as whole.
+const (
+	aiMaxWatches = 100
+	aiMaxAiring  = 50
+	aiMaxSeasons = 30
+)
+
 const (
 	aiMaxHistory = 30 // turns kept from the client's history
 	aiMaxRounds  = 12 // model↔tool round trips per request; the last one gets no tools
@@ -1628,7 +1636,7 @@ func (s *Server) aiMatchedMedia(serverID int64, folder string) (string, *anilist
 
 func (s *Server) aiWatches(userID int64) any {
 	rows, err := s.DB.Query(`SELECT w.id, w.server_id, s.name, w.remote_path, w.local_path, w.title_override
-		FROM watches w JOIN servers s ON s.id = w.server_id WHERE w.user_id = ? ORDER BY w.id`, userID)
+		FROM watches w JOIN servers s ON s.id = w.server_id WHERE w.user_id = ? ORDER BY w.id LIMIT ?`, userID, aiMaxWatches)
 	if err != nil {
 		return map[string]any{"error": "db error"}
 	}
@@ -1656,7 +1664,17 @@ func (s *Server) aiWatches(userID int64) any {
 	if err := rows.Err(); err != nil {
 		return map[string]any{"error": "db error"}
 	}
-	return map[string]any{"watches": out}
+	res := map[string]any{"watches": out}
+	if len(out) >= aiMaxWatches {
+		var total int
+		if err := s.DB.QueryRow(`SELECT COUNT(*) FROM watches WHERE user_id = ?`, userID).Scan(&total); err != nil {
+			return map[string]any{"error": "db error"}
+		}
+		if total > len(out) {
+			res["truncated"], res["total"] = true, total
+		}
+	}
+	return res
 }
 
 // ── propose: the checks ──
