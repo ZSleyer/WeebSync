@@ -27,27 +27,67 @@ const (
 	aiIntentTitleMax = 200 // runes
 	aiIntentListMax  = 20  // names listed in an answer before "+N more"
 	aiIntentPicks    = 3   // season_new recommends at most this many
+	aiIntentTries    = 5   // add_sync offers at most this many folders to aiPropose
 )
 
-// valid returns the intent normalised (title trimmed, control characters
-// dropped, length capped), or nil when the chain must not run: an unknown
-// kind, "other", a missing title where the chain needs one, or a title with
-// ';' in it. A nil result sends the request down the ordinary model loop.
-func (in *aiIntent) valid() *aiIntent {
-	if in == nil {
+// refusalKey maps one of aiPropose's model-directed reasons to a localized
+// user text. The raw reason is never echoed.
+func refusalKey(reason string) string {
+	switch {
+	case strings.Contains(reason, "already exists"):
+		return "ai.intent.refusedExists"
+	case strings.HasPrefix(reason, "unknown ref"), strings.HasPrefix(reason, "server not found"),
+		strings.Contains(reason, "does not exist in the index"):
+		return "ai.intent.refusedGone"
+	case strings.Contains(reason, "is matched to"):
+		return "ai.intent.refusedMismatch"
+	}
+	return "ai.intent.refused"
+}
+
+// UnmarshalJSON reads an intent leniently: untrusted input of the wrong
+// shape (a string, a number, a kind that is no string) never fails the whole
+// request, it just leaves the intent invalid, so the model loop takes over.
+func (in *aiIntent) UnmarshalJSON(b []byte) error {
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(b, &raw) != nil {
+		*in = aiIntent{}
 		return nil
 	}
-	title := strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
+	var out aiIntent
+	if json.Unmarshal(raw["kind"], &out.Kind) != nil {
+		out.Kind = ""
+	}
+	if json.Unmarshal(raw["title"], &out.Title) != nil {
+		out.Title = ""
+	}
+	*in = out
+	return nil
+}
+
+// cleanTitle turns control, format (bidi marks, zero-width) and line or
+// paragraph separator characters into spaces and collapses whitespace, so
+// "Frieren\nSeason" stays two words.
+func cleanTitle(t string) string {
+	return strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r) {
+			return ' '
 		}
 		return r
-	}, in.Title))
-	title, _ = cutRunes(title, aiIntentTitleMax)
-	title = strings.TrimSpace(title)
-	if strings.Contains(title, ";") {
+	}, t)), " ")
+}
+
+// valid returns the intent normalised (characters cleaned, whitespace
+// collapsed, length capped), or nil when the chain must not run: an unknown
+// kind, "other", a missing title where the chain needs one, or a title with
+// ';' in it (checked before the cut, so a ';' past the cap still counts). A
+// nil result sends the request down the ordinary model loop.
+func (in *aiIntent) valid() *aiIntent {
+	if in == nil || strings.Contains(in.Title, ";") {
 		return nil
 	}
+	title, _ := cutRunes(cleanTitle(in.Title), aiIntentTitleMax)
+	title = strings.TrimSpace(title)
 	switch in.Kind {
 	case "list_syncs", "season_new":
 	case "have", "add_sync":
@@ -119,6 +159,10 @@ func (s *Server) aiRunIntent(ctx context.Context, userID int64, emit func(aiEven
 		if total > len(names) {
 			list += " " + tr(loc, "ai.intent.more", total-len(names))
 		}
+		if total == 1 {
+			say("ai.intent.syncsOne", list)
+			return
+		}
 		say("ai.intent.syncs", total, list)
 
 	case "have":
@@ -166,37 +210,53 @@ func (s *Server) aiRunIntent(ctx context.Context, userID int64, emit func(aiEven
 		_, b := call("search_remote", map[string]any{"query": in.Title})
 		var res struct {
 			Folders []struct {
-				Ref string `json:"ref"`
+				Ref       string `json:"ref"`
+				MatchedTo string `json:"matchedTo"`
 			} `json:"folders"`
 		}
 		if failed(b) || json.Unmarshal(b, &res) != nil {
 			say("ai.intent.error")
 			return
 		}
-		ref := ""
+		// folders the catalog matched to this very title come first
+		var agree, rest []string
 		for _, f := range res.Folders {
-			if f.Ref != "" {
-				ref = f.Ref
-				break
+			switch {
+			case f.Ref == "":
+			case f.MatchedTo != "" && titlesAgree(f.MatchedTo, in.Title):
+				agree = append(agree, f.Ref)
+			default:
+				rest = append(rest, f.Ref)
 			}
 		}
-		if ref == "" {
+		refs := append(agree, rest...)
+		if len(refs) == 0 {
 			say("ai.intent.remoteNone", in.Title)
 			return
 		}
-		out, pb := call("propose", map[string]any{"kind": "watch", "ref": ref, "title": in.Title})
-		if out.proposal == nil {
-			var res struct {
-				Reason string `json:"reason"`
-			}
-			if json.Unmarshal(pb, &res) != nil || res.Reason == "" {
-				say("ai.intent.error")
+		if len(refs) > aiIntentTries {
+			refs = refs[:aiIntentTries]
+		}
+		// the first hit aiPropose accepts wins; when none does, the first
+		// refusal is what the user hears
+		firstReason := ""
+		for _, ref := range refs {
+			out, pb := call("propose", map[string]any{"kind": "watch", "ref": ref, "title": in.Title})
+			if out.proposal != nil {
+				say("ai.intent.proposed", in.Title)
 				return
 			}
-			say("ai.intent.refused", res.Reason)
-			return
+			if firstReason == "" {
+				var r struct {
+					Reason string `json:"reason"`
+				}
+				if json.Unmarshal(pb, &r) != nil {
+					r.Reason = ""
+				}
+				firstReason = r.Reason
+			}
 		}
-		say("ai.intent.proposed", in.Title)
+		say(refusalKey(firstReason))
 
 	case "season_new":
 		season, year := animeSeason(time.Now())

@@ -426,6 +426,12 @@ func toolStats(name string, result []byte) map[string]any {
 	default:
 		st["keys"] = len(r)
 	}
+	// a capped list reports how many there really are
+	if t, ok := r["total"].(float64); ok && r["truncated"] == true {
+		if _, has := st["count"]; has {
+			st["count"] = int(t)
+		}
+	}
 	return st
 }
 
@@ -556,8 +562,10 @@ func (s *Server) handleAiChat(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "model too long")
 		return
 	}
+	// a valid intent runs without a model, so the model pick is moot for it
+	intent := in.Intent.valid()
 	// only a model the endpoint lists for the instance's key, or its default
-	if model != "" && model != s.AI.Model() {
+	if intent == nil && model != "" && model != s.AI.Model() {
 		models, err := s.AI.Models(r.Context())
 		if err != nil || !slices.ContainsFunc(models, func(m ai.ModelInfo) bool { return m.ID == model }) {
 			writeErr(w, http.StatusBadRequest, "unknown model")
@@ -645,15 +653,17 @@ func (s *Server) handleAiChat(w http.ResponseWriter, r *http.Request) {
 	}()
 	fmt.Fprint(w, ": connected\n\n")
 	flusher.Flush()
-	defer s.aiSteerOpen(u.ID)()
 
 	// a recognised intent runs its fixed chain of tools and answers from a
-	// template; an invalid one is ignored and the model takes the request
-	if intent := in.Intent.valid(); intent != nil {
+	// template; an invalid one is ignored and the model takes the request.
+	// The chain takes no follow-ups, so the steer slot stays closed for it:
+	// the client then sends a follow-up as a new message.
+	if intent != nil {
 		s.aiRunIntent(ctx, u.ID, emit, intent)
 		emit(aiEvent{Type: "done"})
 		return
 	}
+	defer s.aiSteerOpen(u.ID)()
 
 	// follow-ups typed meanwhile join the conversation as user turns; the
 	// client mirrors each steer event, so the transcript on both ends agrees

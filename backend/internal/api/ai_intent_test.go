@@ -204,8 +204,20 @@ func TestAiIntentInvalidFallsThrough(t *testing.T) {
 func TestAiIntentValid(t *testing.T) {
 	long := strings.Repeat("ä", 300)
 	got := (&aiIntent{Kind: "have", Title: " Fri\x00er\ten\u0085 " + long}).valid()
-	if got == nil || strings.ContainsAny(got.Title, "\x00\t\u0085") || !strings.HasPrefix(got.Title, "Frieren") || len([]rune(got.Title)) != aiIntentTitleMax {
+	if got == nil || strings.ContainsAny(got.Title, "\x00\t\u0085") || !strings.HasPrefix(got.Title, "Fri er en ") || len([]rune(got.Title)) != aiIntentTitleMax {
 		t.Errorf("cleaned: %+v", got)
+	}
+	// control, format and separator characters become one space
+	got = (&aiIntent{Kind: "have", Title: "Frieren\nSeason‮ 2​ x y"}).valid()
+	if got == nil || got.Title != "Frieren Season 2 x y" {
+		t.Errorf("separators: %+v", got)
+	}
+	if got := (&aiIntent{Kind: "have", Title: "​‮ \n"}).valid(); got != nil {
+		t.Errorf("invisible-only title: %+v", got)
+	}
+	// ';' counts wherever it is, also past the length cap
+	if got := (&aiIntent{Kind: "have", Title: strings.Repeat("a", 250) + ";"}).valid(); got != nil {
+		t.Errorf("semicolon past the cap: %+v", got)
 	}
 	if got := (*aiIntent)(nil).valid(); got != nil {
 		t.Errorf("nil intent: %+v", got)
@@ -222,6 +234,9 @@ func TestAiIntentValid(t *testing.T) {
 
 func TestAiSystemPromptGermanIsInformal(t *testing.T) {
 	_, s, _ := setupAiTest(t, nil)
+	if _, err := s.DB.Exec(`UPDATE users SET email = 'chisato@da.jp' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
 	en := s.aiSystemPrompt(1)
 	if strings.Contains(en, `"du"`) || !strings.Contains(en, "Answer in English") {
 		t.Errorf("english prompt: %s", en)
