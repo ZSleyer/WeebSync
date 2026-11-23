@@ -7,6 +7,9 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
+
+	"github.com/ch4d1/weebsync/internal/match"
 )
 
 // An intent is a classifier's verdict on the user's request, made before the
@@ -29,6 +32,24 @@ const (
 	aiIntentPicks    = 3   // season_new recommends at most this many
 	aiIntentTries    = 5   // add_sync offers at most this many folders to aiPropose
 )
+
+// intentTitleKey is the folded form of a title for the chains, "" when it is
+// too short to tell works apart ("A", "Season 2", "!!!").
+func intentTitleKey(t string) string {
+	k := match.FoldKey(match.StripMarkers(t))
+	if utf8.RuneCountInString(k) < 3 {
+		return ""
+	}
+	return k
+}
+
+// intentTitleIs reports whether a catalog title is the requested title:
+// equal once folded. Containment is not enough here, "Naruto" is inside
+// "Boruto: Naruto Next Generations".
+func intentTitleIs(matched, title string) bool {
+	k := intentTitleKey(title)
+	return k != "" && k == match.FoldKey(match.StripMarkers(matched))
+}
 
 // refusalKey maps one of aiPropose's model-directed reasons to a localized
 // user text. The raw reason is never echoed.
@@ -90,8 +111,13 @@ func (in *aiIntent) valid() *aiIntent {
 	title = strings.TrimSpace(title)
 	switch in.Kind {
 	case "list_syncs", "season_new":
-	case "have", "add_sync":
+	case "have":
 		if title == "" {
+			return nil
+		}
+	case "add_sync":
+		// a title that folds to nothing would match every folder
+		if intentTitleKey(title) == "" {
 			return nil
 		}
 	default: // includes "other"
@@ -218,41 +244,54 @@ func (s *Server) aiRunIntent(ctx context.Context, userID int64, emit func(aiEven
 			say("ai.intent.error")
 			return
 		}
-		// folders the catalog matched to this very title come first
-		var agree, rest []string
+		// folders the catalog matched to this very title come first, then
+		// unmatched ones, then folders matched to some other title
+		type try struct {
+			ref   string
+			agree bool
+		}
+		var agree, unmatched, other []try
 		for _, f := range res.Folders {
 			switch {
 			case f.Ref == "":
-			case f.MatchedTo != "" && titlesAgree(f.MatchedTo, in.Title):
-				agree = append(agree, f.Ref)
+			case f.MatchedTo != "" && intentTitleIs(f.MatchedTo, in.Title):
+				agree = append(agree, try{f.Ref, true})
+			case f.MatchedTo == "":
+				unmatched = append(unmatched, try{f.Ref, false})
 			default:
-				rest = append(rest, f.Ref)
+				other = append(other, try{f.Ref, false})
 			}
 		}
-		refs := append(agree, rest...)
-		if len(refs) == 0 {
+		tries := append(append(agree, unmatched...), other...)
+		if len(tries) == 0 {
 			say("ai.intent.remoteNone", in.Title)
 			return
 		}
-		if len(refs) > aiIntentTries {
-			refs = refs[:aiIntentTries]
+		if len(tries) > aiIntentTries {
+			tries = tries[:aiIntentTries]
 		}
 		// the first hit aiPropose accepts wins; when none does, the first
 		// refusal is what the user hears
 		firstReason := ""
-		for _, ref := range refs {
-			out, pb := call("propose", map[string]any{"kind": "watch", "ref": ref, "title": in.Title})
+		for _, t := range tries {
+			out, pb := call("propose", map[string]any{"kind": "watch", "ref": t.ref, "title": in.Title})
 			if out.proposal != nil {
 				say("ai.intent.proposed", in.Title)
 				return
 			}
+			var r struct {
+				Reason string `json:"reason"`
+			}
+			if json.Unmarshal(pb, &r) != nil {
+				r.Reason = ""
+			}
+			// the title's own folder already has an auto-sync: another
+			// folder must not be offered under this title
+			if t.agree && refusalKey(r.Reason) == "ai.intent.refusedExists" {
+				say("ai.intent.alreadySynced", in.Title)
+				return
+			}
 			if firstReason == "" {
-				var r struct {
-					Reason string `json:"reason"`
-				}
-				if json.Unmarshal(pb, &r) != nil {
-					r.Reason = ""
-				}
 				firstReason = r.Reason
 			}
 		}

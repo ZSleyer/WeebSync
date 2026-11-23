@@ -15,7 +15,8 @@ func TestAiIntentMalformedFallsThrough(t *testing.T) {
 		`{"kind":"have","title":"` + strings.Repeat("x", 3000) + `;"}`,
 	} {
 		fp := newFakeProvider(t, fakeReply{text: "From the model."})
-		mux, _, c := setupAiTest(t, fp)
+		mux, s, c := setupAiTest(t, fp)
+		mustExec(t, s.DB, `UPDATE users SET email = 'chisato@da.jp' WHERE id = 1`)
 		evs := intentChat(t, mux, c, intent)
 		if got := types(evs); got != "delta,delta,done" || fp.round.Load() != 1 {
 			t.Errorf("%.40s: events %s, model rounds %d", intent, got, fp.round.Load())
@@ -72,6 +73,7 @@ func TestAiIntentLeavesSteerClosed(t *testing.T) {
 	}
 	fp := newFakeProvider(t, fakeReply{text: "From the model."}, fakeReply{text: "Again."})
 	mux, s, c = setupAiTest(t, fp)
+	mustExec(t, s.DB, `UPDATE users SET email = 'chisato@da.jp' WHERE id = 1`)
 	if n := probe(mux, s, c, `{"messages":[{"role":"user","content":"x"}]}`); n == 0 {
 		t.Error("control: the model path never had an open steer slot")
 	}

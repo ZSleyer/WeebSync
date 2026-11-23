@@ -357,6 +357,7 @@ var catalog = map[string]map[string]string{
 	"ai.intent.proposed":        {"en": "A card for an auto-sync of %s is ready. Confirm it to set it up.", "de": "Die Karte für einen Auto-Sync von %s ist bereit. Bestätige sie, um ihn einzurichten."},
 	"ai.intent.refused":         {"en": "I could not prepare that auto-sync.", "de": "Den Auto-Sync konnte ich nicht vorbereiten."},
 	"ai.intent.refusedExists":   {"en": "You already have an auto-sync for that folder.", "de": "Für diesen Ordner hast du schon einen Auto-Sync."},
+	"ai.intent.alreadySynced":   {"en": "You already auto-sync %s.", "de": "%s synchronisierst du schon automatisch."},
 	"ai.intent.refusedGone":     {"en": "That folder is no longer on your server's index.", "de": "Der Ordner ist nicht mehr im Index deines Servers."},
 	"ai.intent.refusedMismatch": {"en": "The folders I found belong to a different title.", "de": "Die gefundenen Ordner gehören zu einem anderen Titel."},
 	"ai.intent.seasonNone":      {"en": "There is nothing new this season that you do not already have.", "de": "In dieser Saison gibt es nichts Neues, das du nicht schon hast."},

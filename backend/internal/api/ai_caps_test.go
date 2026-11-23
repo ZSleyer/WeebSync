@@ -13,10 +13,10 @@ import (
 func TestAiToolCaps(t *testing.T) {
 	_, s, _ := setupAiTest(t, nil)
 	d := s.DB
-	d.Exec(`UPDATE users SET email = 'chisato@da.jp', is_admin = 0 WHERE id = 1`)
+	mustExec(t, d, `UPDATE users SET email = 'chisato@da.jp', is_admin = 0 WHERE id = 1`)
 	// another user's long list must not count toward user 1's
-	d.Exec(`INSERT INTO users (id, email) VALUES (2, 'other@example.com')`)
-	d.Exec(`INSERT INTO servers (id, user_id, name, protocol, host, port, username, secret_enc, root_path)
+	mustExec(t, d, `INSERT INTO users (id, email) VALUES (2, 'other@example.com')`)
+	mustExec(t, d, `INSERT INTO servers (id, user_id, name, protocol, host, port, username, secret_enc, root_path)
 		VALUES (2, 2, 'other', 'sftp', 'h', 22, 'u', X'00', '/')`)
 	for i := 0; i < aiMaxWatches+20; i++ {
 		if _, err := d.Exec(`INSERT INTO watches (user_id, server_id, remote_path, local_path, title_override) VALUES (2, 2, ?, '/lib', ?)`,
@@ -54,16 +54,14 @@ func TestAiToolCaps(t *testing.T) {
 		t.Errorf("small list flagged or leaking another user's: %s", b)
 	}
 	// the chip counts the real total
-	big, _ := json.Marshal(map[string]any{"watches": []any{}, "truncated": true, "total": 105})
-	_ = big
 	if st := toolStats("my_watches", []byte(`{"watches":[{"title":"a"}],"truncated":true,"total":105}`)); st["count"] != 105 {
 		t.Errorf("stats total: %v", st)
 	}
 
-	d.Exec(`INSERT INTO series (id, key, title, year) VALUES (5, 'long', 'Long Runner', 2000)`)
-	d.Exec(`INSERT INTO series_provider (source, media_id, series_id) VALUES ('anilist', 1, 5)`)
+	mustExec(t, d, `INSERT INTO series (id, key, title, year) VALUES (5, 'long', 'Long Runner', 2000)`)
+	mustExec(t, d, `INSERT INTO series_provider (source, media_id, series_id) VALUES ('anilist', 1, 5)`)
 	for i := 1; i <= aiMaxSeasons+4; i++ {
-		d.Exec(`INSERT INTO series_seasons (series_id, season, title, source, year) VALUES (5, ?, ?, 'anilist', 2000)`, i, fmt.Sprintf("Season %d", i))
+		mustExec(t, d, `INSERT INTO series_seasons (series_id, season, title, source, year) VALUES (5, ?, ?, 'anilist', 2000)`, i, fmt.Sprintf("Season %d", i))
 	}
 	var ss struct {
 		Seasons   []json.RawMessage `json:"seasons"`
