@@ -16,7 +16,7 @@ import { matchPath, useLocation, useNavigate, type Location } from 'react-router
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ExternalLink, FolderOpen, Languages, Pencil, RefreshCw, Share2, Trash2 } from 'lucide-react'
-import { Button, IconButton, TextLink, markOverflow, useBackEntry, useMediaQuery } from 'fluid-lycoris'
+import { Button, IconButton, TextLink, afterBackEntry, markOverflow, useBackEntry, useMediaQuery } from 'fluid-lycoris'
 import { api, mediaTitle, providerName, type Media, type MediaExtras, type Watch } from '../api'
 import type { Schemas } from '../api.gen'
 import { focusPosition, useBannerFocus } from './bannerFocus'
@@ -351,16 +351,22 @@ export function SeriesModalProvider({ children, panel }: { children: ReactNode; 
     // The step back waits for the next frame: the page is gone already, and
     // the router's render of the step would otherwise land in the same frame
     // (one long frame instead of two short ones).
-    afterFrame(() => {
-      const idx = history.state?.idx
-      const delta = typeof idx === 'number' && typeof e.bg === 'number' ? e.bg - idx : null
-      // already back at the page (a step taken meanwhile): nothing to do
-      if (delta !== null && delta >= 0) return settled()
-      // the location left the page meanwhile (back, a link): no step over it
-      if (!entryOf(at.current)) return void (after.current = null)
-      armed.current = true
-      nav(delta ?? -(e.n + 1))
-    })
+    // A form that was open takes its own entry with a step back, queued a
+    // tick earlier and landing asynchronously: the index read now would still
+    // be the form's, and the two steps together would run past the page.
+    // So the step waits until that one has landed.
+    afterFrame(() =>
+      afterBackEntry(() => {
+        const idx = history.state?.idx
+        const delta = typeof idx === 'number' && typeof e.bg === 'number' ? e.bg - idx : null
+        // already back at the page (a step taken meanwhile): nothing to do
+        if (delta !== null && delta >= 0) return settled()
+        // the location left the page meanwhile (back, a link): no step over it
+        if (!entryOf(at.current)) return void (after.current = null)
+        armed.current = true
+        nav(delta ?? -(e.n + 1))
+      }),
+    )
   }, [nav, settled])
   const api = useMemo(
     () => ({
