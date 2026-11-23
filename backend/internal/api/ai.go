@@ -102,6 +102,9 @@ type aiChatRequest struct {
 	// and briefs the model for a multi-step report with many more rounds.
 	Tools []string `json:"tools,omitempty"`
 	Mode  string   `json:"mode,omitempty" enums:",research"`
+	// Intent, when a classifier already recognised the request, skips the
+	// model: the server runs that intent's fixed chain. Untrusted input.
+	Intent *aiIntent `json:"intent,omitempty"`
 }
 
 // aiSteerRequest is a follow-up typed while an answer streams.
@@ -644,6 +647,14 @@ func (s *Server) handleAiChat(w http.ResponseWriter, r *http.Request) {
 	flusher.Flush()
 	defer s.aiSteerOpen(u.ID)()
 
+	// a recognised intent runs its fixed chain of tools and answers from a
+	// template; an invalid one is ignored and the model takes the request
+	if intent := in.Intent.valid(); intent != nil {
+		s.aiRunIntent(ctx, u.ID, emit, intent)
+		emit(aiEvent{Type: "done"})
+		return
+	}
+
 	// follow-ups typed meanwhile join the conversation as user turns; the
 	// client mirrors each steer event, so the transcript on both ends agrees
 	steer := func() bool {
@@ -720,29 +731,43 @@ func (s *Server) handleAiChat(w http.ResponseWriter, r *http.Request) {
 		}
 		msgs = append(msgs, reply)
 		for _, call := range reply.ToolCalls {
-			emit(aiEvent{Type: "tool", Name: call.Function.Name, Params: toolParams(call.Function.Arguments)})
-			out := s.aiToolFor(ctx, u.ID, call.Function.Name, call.Function.Arguments, web, scope)
-			if out.proposal != nil {
-				emit(aiEvent{Type: "proposal", aiProposal: out.proposal})
-			}
+			out, b := s.aiEmitCall(emit, call.Function.Name, call.Function.Arguments, func() aiToolOut {
+				return s.aiToolFor(ctx, u.ID, call.Function.Name, call.Function.Arguments, web, scope)
+			})
 			if len(out.cards) > 0 {
 				cardsShown = true
-				emit(aiEvent{Type: "cards", Cards: out.cards})
 			}
-			if len(out.upgrades) > 0 {
-				emit(aiEvent{Type: "upgrades", Upgrades: out.upgrades})
-			}
-			b, _ := json.Marshal(out.result)
 			switch call.Function.Name {
 			case "my_lists", "suggestions", "seasonal", "search_media", "series_seasons":
 				surfaced = append(surfaced, b)
 			}
-			emit(aiEvent{Type: "tool_done", Name: call.Function.Name, Stats: toolStats(call.Function.Name, b)})
 			msgs = append(msgs, ai.Message{Role: "tool", ToolCallID: call.ID, Content: string(b)})
 		}
 		steer()
 	}
 	emit(aiEvent{Type: "done"})
+}
+
+// aiEmitCall runs one tool call (run) and streams what the client renders for
+// it: the tool event, then the vetted proposal, cards and upgrades it
+// produced, then tool_done with the result's stats. It returns the outcome
+// and the result as JSON. The model loop and the intent chains share it, so
+// both paths show the same events.
+func (s *Server) aiEmitCall(emit func(aiEvent), name, rawArgs string, run func() aiToolOut) (aiToolOut, []byte) {
+	emit(aiEvent{Type: "tool", Name: name, Params: toolParams(rawArgs)})
+	out := run()
+	if out.proposal != nil {
+		emit(aiEvent{Type: "proposal", aiProposal: out.proposal})
+	}
+	if len(out.cards) > 0 {
+		emit(aiEvent{Type: "cards", Cards: out.cards})
+	}
+	if len(out.upgrades) > 0 {
+		emit(aiEvent{Type: "upgrades", Upgrades: out.upgrades})
+	}
+	b, _ := json.Marshal(out.result) // results are plain maps and slices
+	emit(aiEvent{Type: "tool_done", Name: name, Stats: toolStats(name, b)})
+	return out, b
 }
 
 // aiSystemPrompt frames the model: what it is, what the tools mean, what it
