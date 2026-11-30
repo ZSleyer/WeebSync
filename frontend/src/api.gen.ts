@@ -1927,6 +1927,11 @@ export interface Schemas {
     role: "user" | "assistant"
   }
   'api.aiChatRequest': {
+    /**
+     * Intent, when a classifier already recognised the request, skips the
+     * model: the server runs that intent's fixed chain. Untrusted input.
+     */
+    intent?: Schemas['api.aiIntent']
     messages: Schemas['api.aiChatMessage'][]
     mode?: "" | "research"
     model?: string
@@ -1941,6 +1946,14 @@ export interface Schemas {
     id: number
     title: string
     updatedAt: string
+  }
+  /**
+   * Intent, when a classifier already recognised the request, skips the
+   * model: the server runs that intent's fixed chain. Untrusted input.
+   */
+  'api.aiIntent': {
+    kind: "list_syncs" | "have" | "add_sync" | "season_new" | "other"
+    title?: string
   }
   'api.aiModelsResponse': {
     default: string

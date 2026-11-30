@@ -4342,6 +4342,10 @@
             },
             "api.aiChatRequest": {
                 "properties": {
+                    "intent": {
+                        "$ref": "#/components/schemas/api.aiIntent",
+                        "description": "Intent, when a classifier already recognised the request, skips the\nmodel: the server runs that intent's fixed chain. Untrusted input."
+                    },
                     "messages": {
                         "items": {
                             "$ref": "#/components/schemas/api.aiChatMessage"
@@ -4389,6 +4393,28 @@
                     "id",
                     "title",
                     "updatedAt"
+                ],
+                "type": "object"
+            },
+            "api.aiIntent": {
+                "description": "Intent, when a classifier already recognised the request, skips the\nmodel: the server runs that intent's fixed chain. Untrusted input.",
+                "properties": {
+                    "kind": {
+                        "enum": [
+                            "list_syncs",
+                            "have",
+                            "add_sync",
+                            "season_new",
+                            "other"
+                        ],
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "kind"
                 ],
                 "type": "object"
             },

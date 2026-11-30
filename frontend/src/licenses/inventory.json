@@ -233,9 +233,9 @@
   },
   {
     "name": "golang.org/x/crypto",
-    "version": "v0.58.0",
+    "version": "v0.59.0",
     "license": "BSD-3-Clause",
-    "url": "https://cs.opensource.google/go/x/crypto/+/v0.58.0:LICENSE",
+    "url": "https://cs.opensource.google/go/x/crypto/+/v0.59.0:LICENSE",
     "source": "go",
     "text": "7a8ee946dc79f657"
   },
@@ -257,9 +257,9 @@
   },
   {
     "name": "golang.org/x/text",
-    "version": "v0.43.0",
+    "version": "v0.44.0",
     "license": "BSD-3-Clause",
-    "url": "https://cs.opensource.google/go/x/text/+/v0.43.0:LICENSE",
+    "url": "https://cs.opensource.google/go/x/text/+/v0.44.0:LICENSE",
     "source": "go",
     "text": "7a8ee946dc79f657"
   },
@@ -385,7 +385,7 @@
   },
   {
     "name": "i18next",
-    "version": "27.0.1",
+    "version": "27.1.3",
     "license": "MIT",
     "url": "https://github.com/i18next/i18next",
     "source": "npm",
@@ -417,7 +417,7 @@
   },
   {
     "name": "lucide-react",
-    "version": "1.70.0",
+    "version": "1.73.0",
     "license": "ISC",
     "url": "https://github.com/lucide-icons/lucide",
     "source": "npm",
@@ -425,7 +425,7 @@
   },
   {
     "name": "media-chrome",
-    "version": "4.19.4",
+    "version": "4.19.5",
     "license": "MIT",
     "url": "https://github.com/muxinc/media-chrome",
     "source": "npm",
@@ -481,7 +481,7 @@
   },
   {
     "name": "rolldown",
-    "version": "1.2.16",
+    "version": "1.2.19",
     "license": "MIT",
     "url": "https://github.com/rolldown/rolldown",
     "source": "npm",
@@ -521,7 +521,7 @@
   },
   {
     "name": "vite",
-    "version": "8.3.6",
+    "version": "8.3.8",
     "license": "MIT",
     "url": "https://github.com/vitejs/vite",
     "source": "npm",
