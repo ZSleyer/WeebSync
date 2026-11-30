@@ -18,7 +18,7 @@ COPY frontend/ ./
 RUN yarn build
 
 # ── backend build ── (native toolchain, cross-compiled to $TARGETARCH)
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:0a5f7fe796599ff487605987432e7619ae45beeb2fba4c2ce0b907879932aebf AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 ARG TARGETOS TARGETARCH
 # build metadata surfaced on the About page (see internal/version)
 ARG VERSION=dev CHANNEL=dev COMMIT= REPO=
@@ -168,7 +168,7 @@ EOF
 # Distroless on glibc: no shell, no package manager, the C
 # library, CA certificates and tzdata of Debian 13, and the user nonroot (uid
 # 65532). Everything else is the /rootfs above, the Go binary and the frontend.
-FROM gcr.io/distroless/cc-debian13@sha256:dac90a25ffe03ebaace90cda886b081e61ab6cd77ac47eda51f7bcc15c320765
+FROM gcr.io/distroless/cc-debian13@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44
 # static OCI labels; CI adds version, revision and created from the build
 LABEL org.opencontainers.image.title="WeebSync" \
       org.opencontainers.image.description="Sync anime from S/FTP servers: download manager, auto-sync, rename engine, catalog and player" \
