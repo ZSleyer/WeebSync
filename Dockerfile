@@ -168,7 +168,7 @@ EOF
 # Distroless on glibc: no shell, no package manager, the C
 # library, CA certificates and tzdata of Debian 13, and the user nonroot (uid
 # 65532). Everything else is the /rootfs above, the Go binary and the frontend.
-FROM gcr.io/distroless/cc-debian13@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44
+FROM gcr.io/distroless/cc-debian13@sha256:2ff50a5ca32d33e00b1889977ea63e1baec14ae20cc6e0d4eb7559cf788934a0
 # static OCI labels; CI adds version, revision and created from the build
 LABEL org.opencontainers.image.title="WeebSync" \
       org.opencontainers.image.description="Sync anime from S/FTP servers: download manager, auto-sync, rename engine, catalog and player" \
