@@ -16,19 +16,19 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-query": "^5.108.3",
+    "@tanstack/react-query": "^5.108.4",
     "hls.js": "^1.7.4",
-    "i18next": "^27.2.5",
+    "i18next": "^27.2.10",
     "jassub": "^2.5.38",
     "libpgs": "^0.9.0",
-    "lucide-react": "^1.78.0",
+    "lucide-react": "^1.84.0",
     "media-chrome": "^4.19.5",
     "pdfjs-dist": "^6.5.438",
     "qrcode-generator": "2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
-    "react-router": "8.5.2",
+    "react-router": "8.5.3",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
