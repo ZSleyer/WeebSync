@@ -224,14 +224,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lockfile-lint-api@npm:^5.10.0":
-  version: 5.10.0
-  resolution: "lockfile-lint-api@npm:5.10.0"
+"lockfile-lint-api@npm:^5.10.2":
+  version: 5.10.2
+  resolution: "lockfile-lint-api@npm:5.10.2"
   dependencies:
     "@yarnpkg/parsers": "npm:^3.0.0-rc.48.1"
     debug: "npm:^4.3.4"
     object-hash: "npm:^3.0.0"
-  checksum: 10c0/3d0e6a13f4d5561d2d895c4d15fabe5d9c51580c4b461c236a7c19c21145d7cf4df3eed6ccfbd6b980622bdfa95828265e625bc66612dc523c511a8082aea820
+  checksum: 10c0/f6c8115e2d32faadcc8b0a3aabbd5d8f065cc049c60ad7e4cdf31232e428cc74beae234c4d35bf3d2ac09fcb7384e8276699e3e8a30099897e1ab2ba4e9f268b
   languageName: node
   linkType: hard
 
@@ -239,22 +239,22 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "lockfile-lint-tool@workspace:."
   dependencies:
-    lockfile-lint: "npm:5.1.0"
+    lockfile-lint: "npm:5.1.1"
   languageName: unknown
   linkType: soft
 
-"lockfile-lint@npm:5.1.0":
-  version: 5.1.0
-  resolution: "lockfile-lint@npm:5.1.0"
+"lockfile-lint@npm:5.1.1":
+  version: 5.1.1
+  resolution: "lockfile-lint@npm:5.1.1"
   dependencies:
     cosmiconfig: "npm:^9.0.0"
     debug: "npm:^4.3.4"
-    lockfile-lint-api: "npm:^5.10.0"
+    lockfile-lint-api: "npm:^5.10.2"
     tinyglobby: "npm:^0.2.15"
     yargs: "npm:^17.7.2"
   bin:
     lockfile-lint: bin/lockfile-lint.js
-  checksum: 10c0/4bb7c90c0883f604c66135cdc65314dafdbe49b3e799e8589c816a3183de1303d0c1f99e51704ec25afb7aa644d93569396fbd0ac862115ec68fa94b4c19cd2b
+  checksum: 10c0/4cb1b494d44e755a636d43e78c25d81d7bf7a92619d1e32b50f3383d91cd9bd4b38d6255777fc7b318b767469b6ae2cb3649f7b2de586054b712692f03b9bd05
   languageName: node
   linkType: hard
 
