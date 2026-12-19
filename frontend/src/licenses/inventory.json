@@ -305,7 +305,7 @@
   },
   {
     "name": "@tanstack/query-core",
-    "version": "5.108.3",
+    "version": "5.108.7",
     "license": "MIT",
     "url": "https://github.com/TanStack/query",
     "source": "npm",
@@ -313,7 +313,7 @@
   },
   {
     "name": "@tanstack/react-query",
-    "version": "5.108.3",
+    "version": "5.108.7",
     "license": "MIT",
     "url": "https://github.com/TanStack/query",
     "source": "npm",
@@ -369,7 +369,7 @@
   },
   {
     "name": "hls.js",
-    "version": "1.7.4",
+    "version": "1.7.5",
     "license": "Apache-2.0",
     "url": "https://github.com/video-dev/hls.js",
     "source": "npm",
@@ -385,7 +385,7 @@
   },
   {
     "name": "i18next",
-    "version": "27.2.5",
+    "version": "27.2.12",
     "license": "MIT",
     "url": "https://github.com/i18next/i18next",
     "source": "npm",
@@ -417,7 +417,7 @@
   },
   {
     "name": "lucide-react",
-    "version": "1.78.0",
+    "version": "1.91.0",
     "license": "ISC",
     "url": "https://github.com/lucide-icons/lucide",
     "source": "npm",
@@ -473,7 +473,7 @@
   },
   {
     "name": "react-router",
-    "version": "8.5.2",
+    "version": "8.5.4",
     "license": "MIT",
     "url": "https://github.com/remix-run/react-router",
     "source": "npm",
@@ -481,7 +481,7 @@
   },
   {
     "name": "rolldown",
-    "version": "1.2.19",
+    "version": "1.4.0",
     "license": "MIT",
     "url": "https://github.com/rolldown/rolldown",
     "source": "npm",
@@ -521,10 +521,10 @@
   },
   {
     "name": "vite",
-    "version": "8.3.8",
+    "version": "8.4.2",
     "license": "MIT",
     "url": "https://github.com/vitejs/vite",
     "source": "npm",
-    "text": "af456c6455a9739f"
+    "text": "fc578af92cfcd1d6"
   }
 ]
