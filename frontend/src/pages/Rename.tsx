@@ -72,6 +72,7 @@ export default function Rename() {
   // live preview, debounced against typing - same behaviour as the watch dialog
   useEffect(() => {
     if (!hasRule) {
+      // oxlint-disable-next-line react/set-state-in-effect -- dropping the preview when the rule is cleared is the point
       setPreview(null)
       return
     }

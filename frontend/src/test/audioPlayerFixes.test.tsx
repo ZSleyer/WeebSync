@@ -17,6 +17,7 @@ const queueOf = (...names: string[]): Queue => ({ server: 0, tracks: names.map(t
 let api: ReturnType<typeof useAudio>
 function Probe({ q }: { q: Queue }) {
   const a = useAudio()
+  // oxlint-disable-next-line react/globals -- the probe hands the hook out to the test
   api = a
   useEffect(() => {
     a.start(q)

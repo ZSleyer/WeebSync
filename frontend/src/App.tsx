@@ -682,12 +682,16 @@ function Shell({ email }: { email: string }) {
   const titleRow = wide && !fullScreen && !ownTitle
   const navType = useNavigationType()
   const prev = useRef({ path: location.pathname, back })
+  // Decided once per path and remembered as the previous one, which is why the
+  // ref is read and written here and only the path is a dependency.
+  /* oxlint-disable react/refs, react/memo-dependencies */
   const motion = useMemo(() => {
     const m = routeMotion(prev.current, { path: location.pathname, back }, wide, navType === 'REPLACE')
     prev.current = { path: location.pathname, back }
     return navType === 'POP' && browserAnimated() ? { page: '', section: '' } : m
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname])
+  /* oxlint-enable react/refs, react/memo-dependencies */
 
   // Entering a page or one of its sections: the title and the section
   // headings wipe in, the rows rise in one wave (enterPage). Played once per

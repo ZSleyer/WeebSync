@@ -634,6 +634,7 @@ function SeriesCard({
   const note = (focus: string) => {
     away.current ??= { top: scroller.current?.scrollTop ?? 0, focus }
   }
+  // oxlint-disable-next-line react/immutability -- noteAway is the parent's ref, handed down for this callback
   noteAway.current = () => {
     const key = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-action]')?.dataset.action
     note(key ? `[data-action="${key}"]` : '')

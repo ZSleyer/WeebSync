@@ -644,6 +644,7 @@ export function QueueManager() {
               </p>
             ))}
           <div ref={queueList} className="flex flex-col gap-3">
+            {/* oxlint-disable-next-line react/refs -- the row helpers build handlers; the ref is read when one fires, not here */}
             {queueShown.map((d) => (
               <Press
                 key={d.id}
@@ -814,6 +815,7 @@ export function QueueManager() {
                       each other read as twenty boxes, not as a list */}
           <Panel className="mt-2">
             <ul className="divide-y divide-border-subtle">
+              {/* oxlint-disable-next-line react/refs -- rowActions/swipeHistory build handlers; the ref is read when one fires, not here */}
               {(() => {
                 // One unwritable directory fails every episode of a
                 // season, so the same explanation would repeat down the

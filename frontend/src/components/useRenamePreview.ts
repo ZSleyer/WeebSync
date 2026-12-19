@@ -37,6 +37,7 @@ export function useRenamePreview({
 
   useEffect(() => {
     if (!enabled || !fields.remotePath) {
+      // oxlint-disable-next-line react/set-state-in-effect -- dropping the preview when it is switched off is the point
       setPreview(null)
       return
     }
