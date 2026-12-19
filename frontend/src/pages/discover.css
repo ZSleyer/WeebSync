@@ -14,11 +14,16 @@
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  margin: 0 -1rem 1rem;
-  padding: 0 1rem;
+  /* On a phone <main> scrolls and sticky stops at its padding edge, which
+     left a strip above the menu for the posters to show through: the menu
+     sticks that padding higher and fills it with its own ground, the
+     negative margin keeps it where it was at rest (as .w-group-h does). */
+  --pad: 1rem; /* <main>'s p-4 */
+  margin: calc(-1 * var(--pad)) -1rem 1rem;
+  padding: var(--pad) 1rem 0;
   border-bottom: 1px solid var(--line);
   position: sticky;
-  top: 0;
+  top: calc(-1 * var(--pad));
   z-index: 3;
   background: var(--bg);
 }
