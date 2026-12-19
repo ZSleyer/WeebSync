@@ -57,17 +57,17 @@
   },
   {
     "name": "github.com/at-wat/ebml-go",
-    "version": "v0.19.4",
+    "version": "v0.19.5",
     "license": "Apache-2.0",
-    "url": "https://github.com/at-wat/ebml-go/blob/v0.19.4/LICENSE",
+    "url": "https://github.com/at-wat/ebml-go/blob/v0.19.5/LICENSE",
     "source": "go",
     "text": "283ea6cc2997a1a7"
   },
   {
     "name": "github.com/coreos/go-oidc/v3/oidc",
-    "version": "v3.21.0",
+    "version": "v3.22.0",
     "license": "Apache-2.0",
-    "url": "https://github.com/coreos/go-oidc/blob/v3.21.0/LICENSE",
+    "url": "https://github.com/coreos/go-oidc/blob/v3.22.0/LICENSE",
     "source": "go",
     "text": "92dfb10d6bc88efb"
   },
@@ -201,9 +201,9 @@
   },
   {
     "name": "github.com/pkg/sftp",
-    "version": "v1.13.12",
+    "version": "v1.13.13",
     "license": "BSD-2-Clause",
-    "url": "https://github.com/pkg/sftp/blob/v1.13.12/LICENSE",
+    "url": "https://github.com/pkg/sftp/blob/v1.13.13/LICENSE",
     "source": "go",
     "text": "2bdbd15d720026ed"
   },
@@ -233,9 +233,9 @@
   },
   {
     "name": "golang.org/x/crypto",
-    "version": "v0.59.0",
+    "version": "v0.61.0",
     "license": "BSD-3-Clause",
-    "url": "https://cs.opensource.google/go/x/crypto/+/v0.59.0:LICENSE",
+    "url": "https://cs.opensource.google/go/x/crypto/+/v0.61.0:LICENSE",
     "source": "go",
     "text": "7a8ee946dc79f657"
   },
@@ -249,17 +249,17 @@
   },
   {
     "name": "golang.org/x/sys",
-    "version": "v0.50.0",
+    "version": "v0.51.0",
     "license": "BSD-3-Clause",
-    "url": "https://cs.opensource.google/go/x/sys/+/v0.50.0:LICENSE",
+    "url": "https://cs.opensource.google/go/x/sys/+/v0.51.0:LICENSE",
     "source": "go",
     "text": "7a8ee946dc79f657"
   },
   {
     "name": "golang.org/x/text",
-    "version": "v0.44.0",
+    "version": "v0.45.0",
     "license": "BSD-3-Clause",
-    "url": "https://cs.opensource.google/go/x/text/+/v0.44.0:LICENSE",
+    "url": "https://cs.opensource.google/go/x/text/+/v0.45.0:LICENSE",
     "source": "go",
     "text": "7a8ee946dc79f657"
   },
@@ -297,9 +297,9 @@
   },
   {
     "name": "modernc.org/sqlite",
-    "version": "v1.63.0",
+    "version": "v1.64.0",
     "license": "BSD-3-Clause",
-    "url": "https://gitlab.com/cznic/sqlite/-/blob/v1.63.0/LICENSE",
+    "url": "https://gitlab.com/cznic/sqlite/-/blob/v1.64.0/LICENSE",
     "source": "go",
     "text": "e2aa849dabf7c85c"
   },
