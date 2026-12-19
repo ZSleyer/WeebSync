@@ -9,7 +9,7 @@
   },
   {
     "name": "Go standard library and runtime",
-    "version": "1.27.4",
+    "version": "1.27.5",
     "license": "BSD-3-Clause",
     "url": "https://go.dev/LICENSE",
     "source": "data",
