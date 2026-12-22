@@ -521,10 +521,10 @@
   },
   {
     "name": "vite",
-    "version": "8.4.2",
+    "version": "8.4.3",
     "license": "MIT",
     "url": "https://github.com/vitejs/vite",
     "source": "npm",
-    "text": "fc578af92cfcd1d6"
+    "text": "698fc4b518ff2393"
   }
 ]
