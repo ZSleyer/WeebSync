@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import type { Download, Watch } from '../api'
 import { daysAgo, filterHistory, groupByDay, histKind, langChip, weekSummary } from '../pages/today/history'
 import { buildNeeds } from '../pages/today/needs'
+import { coverInitial, plainName } from '../pages/today/shared'
 
 const dl = (id: number, status: Download['status'], finishedAt: string, extra: Partial<Download> = {}): Download =>
   ({
@@ -101,4 +102,12 @@ test('needs: a Plex on a pasted token asks to sign in, first', () => {
   expect(needs.map((n) => n.key)).toEqual(['plex-token'])
   expect(needs[0].kind).toBe('plex')
   expect(buildNeeds(t, { downloads: [], watches: [], detected: 0, now })).toEqual([])
+})
+
+test('a file name read as a title, once', () => {
+  expect(plainName('[Grp] Aoashi 2nd Season E02 [1080p][ABC123].mkv')).toBe('Aoashi 2nd Season E02')
+  expect(plainName('Aoashi.2nd.Season.E02.1080p.mkv')).toBe('Aoashi 2nd Season E02 1080p')
+  expect(plainName('[x].mkv')).toBe('[x].mkv')
+  expect(coverInitial('[Grp] Aoashi')).toBe('G')
+  expect(coverInitial('Aoashi 2nd')).toBe('A')
 })

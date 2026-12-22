@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
@@ -10,7 +11,8 @@ import {
   type Watch,
 } from '../../api'
 import { useAuth, useNow, usePersistedQuery } from '../../hooks'
-import { buildNeeds, hiddenNeeds } from './needs'
+import { buildNeeds } from './needs'
+import { getGone, getHidden, subscribe } from './needStore'
 
 /**
  * What the Today page's needs are built from. The shell reads it for the
@@ -79,12 +81,21 @@ export function useNeedsData() {
   }
 }
 
-/** How many rows the Today page's needs list shows, hidden ones left out. */
-export function useNeedCount(): number {
+/**
+ * How many rows the needs list shows: hidden ones and those waiting on their
+ * toast left out, plain-FTP servers in. The hero, the app badge and the page
+ * count the same rows.
+ */
+export function useVisibleNeedCount(d: ReturnType<typeof useNeedsData>): number {
   const { t } = useTranslation()
-  const { now, downloads, meta, watches, detected, plexToken, mediaChoose, ftpServers } = useNeedsData()
-  const hidden = hiddenNeeds()
+  const hidden = useSyncExternalStore(subscribe, getHidden)
+  const gone = useSyncExternalStore(subscribe, getGone)
+  const { now, downloads, meta, watches, detected, plexToken, mediaChoose, ftpServers } = d
   return buildNeeds(t, { downloads, meta, watches, detected, now, plexToken, mediaChoose, ftpServers }).filter(
-    (n) => !hidden.has(n.print),
+    (n) => !hidden.has(n.print) && !gone.has(n.key),
   ).length
+}
+
+export function useNeedCount(): number {
+  return useVisibleNeedCount(useNeedsData())
 }

@@ -12,7 +12,8 @@ import { filesLink, watchFolder } from '../../components/playLinks'
 import { useSeriesModal } from '../../components/SeriesModal'
 import { useToast } from '../../components/toast'
 import { useAuth, useNow } from '../../hooks'
-import { buildNeeds, detectedLink, hiddenNeeds, hideForSession, saveHidden, sessionOnly, type Need } from './needs'
+import { buildNeeds, detectedLink, hideForSession, saveHidden, sessionOnly, type Need } from './needs'
+import { editGone, getGone, getHidden, setHidden, subscribe } from './needStore'
 import { seriesTarget } from './shared'
 
 // The rows of the needs list and what they do, shared by the Today section
@@ -20,29 +21,6 @@ import { seriesTarget } from './shared'
 // hide and its undo, and the actions behind each kind of row.
 
 const TAUGHT_KEY = 'weebsync.today.taught'
-
-// What the needs lists share. The Today section and the full page each run a
-// list, so the rows waiting on their toast (`gone`) and the hidden prints live
-// here: a row that left on one list stays away on the other, and the commit
-// that runs when the first one unmounts still lands in the shared set.
-let goneKeys: ReadonlySet<string> = new Set()
-let hiddenPrints: Set<string> | null = null
-const listeners = new Set<() => void>()
-const emit = () => listeners.forEach((l) => l())
-const subscribe = (l: () => void) => {
-  // the first list re-reads the storage: another tab may have hidden rows since
-  if (listeners.size === 0) hiddenPrints = null
-  listeners.add(l)
-  return () => void listeners.delete(l)
-}
-const getGone = () => goneKeys
-const getHidden = () => (hiddenPrints ??= hiddenNeeds())
-const editGone = (edit: (g: Set<string>) => void) => {
-  const next = new Set(goneKeys)
-  edit(next)
-  goneKeys = next
-  emit()
-}
 
 const still = () =>
   document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -163,9 +141,10 @@ type DetailAction = SheetAction & { primary?: boolean }
  * then runs exactly what the row's own button runs.
  */
 export function NeedDetail({ n, actions, onClose }: { n: Need; actions: DetailAction[]; onClose: () => void }) {
+  const { t } = useTranslation()
   const Icon = ICONS[n.kind]
   return (
-    <Dialog width="max-w-sm" onClose={onClose} aria-labelledby="need-detail-title">
+    <Dialog width="max-w-sm" sheet closeLabel={t('common.close')} onClose={onClose} aria-labelledby="need-detail-title">
       <div className="grid gap-3 px-5 pt-4 pb-5">
         <header className="flex items-start gap-3">
           <span
@@ -273,7 +252,7 @@ export function NeedRow({
         ) : (
           <div className="t-row-t">{text}</div>
         )}
-        {compact ? (
+        {compact && !n.why ? (
           <IconButton
             aria-label={actLabel}
             title={n.act}
@@ -458,8 +437,7 @@ export function useNeedList({ downloads, meta, watches, detected, plexToken, med
           // a plain-FTP row only steps aside for this tab: the server stays broken
           if (sessionOnly(n)) hideForSession(n.print)
           else saveHidden(next, all)
-          hiddenPrints = next
-          emit()
+          setHidden(next)
           // `hidden` holds the row from here on, by its reason; `gone` must let
           // go of the key or the row stays away when the reason changes
           unGone(n)
@@ -504,5 +482,6 @@ export function useNeedList({ downloads, meta, watches, detected, plexToken, med
     <NeedRow key={n.key} n={n} teach={teach && i === 0} menu={menuFor(n)} onAct={() => act(n)} onHide={() => hide(n)} />
   )
   const dialog = migrating ? <FtpsMigrateDialog server={migrating} onClose={() => setMigrating(null)} /> : null
-  return { shown, row, dialog }
+  const hiddenCount = all.filter((n) => hidden.has(n.print)).length
+  return { shown, row, dialog, hiddenCount }
 }

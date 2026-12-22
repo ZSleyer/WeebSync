@@ -146,7 +146,8 @@ describe('Today', () => {
     expect(rows.filter((r) => r.textContent?.includes('today.needDetected:23'))).toHaveLength(1)
     expect(rows.filter((r) => r.textContent?.includes('Watch'))).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'dash.attentionMore:2' }).getAttribute('href')).toBe('/needs')
-    expect(screen.getByRole('link', { name: 'needs.all:7' }).getAttribute('href')).toBe('/needs')
+    // one link to the page, and only when it holds more than the section
+    expect(screen.getAllByRole('link')).toHaveLength(1)
   })
 
   it('keeps the row dismissed on the page dismissed here, until more folders are detected', async () => {
@@ -157,7 +158,7 @@ describe('Today', () => {
     await waitFor(() => expect(hiddenNeeds().size).toBe(1))
     page.unmount()
     const today = view(<Needs {...props} loading={false} />)
-    expect(await screen.findByRole('link', { name: 'needs.all:6' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'dash.attentionMore:1' })).toBeTruthy()
     expect(screen.queryByText('today.needDetected:23')).toBeNull()
     today.unmount()
     // folders detected since: the row is back, with the new count
@@ -175,6 +176,29 @@ describe('Today', () => {
     data = { ...base, ...props, detected: 25 }
     page.rerender(wrap(<NeedsPage />))
     expect(await screen.findByText('today.needDetected:25')).toBeTruthy()
+  })
+
+  it('can be brought back from the foot of the page', async () => {
+    data = { ...base, ...props }
+    view(<NeedsPage />)
+    const row = (await screen.findAllByRole('listitem')).find((r) => r.textContent?.includes('today.needDetected'))!
+    fireEvent.click(within(row).getByRole('button', { name: /today\.hide/ }))
+    expect(await screen.findByText('needs.hiddenCount:1')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'needs.restore' }))
+    expect(await screen.findByText('today.needDetected:23')).toBeTruthy()
+    expect(hiddenNeeds().size).toBe(0)
+    expect(screen.queryByText('needs.hiddenCount:1')).toBeNull()
+  })
+
+  it('keeps the keyboard focus on the page when the restore line is gone', async () => {
+    data = { ...base, ...props }
+    view(<NeedsPage />)
+    const row = (await screen.findAllByRole('listitem')).find((r) => r.textContent?.includes('today.needDetected'))!
+    fireEvent.click(within(row).getByRole('button', { name: /today\.hide/ }))
+    const restore = await screen.findByRole('button', { name: 'needs.restore' })
+    restore.focus()
+    fireEvent.click(restore)
+    await waitFor(() => expect(document.activeElement?.tagName).not.toBe('BODY'))
   })
 })
 

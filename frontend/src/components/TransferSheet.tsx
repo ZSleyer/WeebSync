@@ -2,11 +2,21 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router'
 import { Check, ListChecks, Pause, Play, X } from 'lucide-react'
-import { Button, Dialog, IconButton, Progress, Segmented, SidePanel, useMediaQuery } from 'fluid-lycoris'
-import { api, downloadLabel, fmtSpeed, type Download, type DownloadMeta } from '../api'
+import {
+  afterBackEntry,
+  Button,
+  Dialog,
+  IconButton,
+  Progress,
+  Segmented,
+  SidePanel,
+  useMediaQuery,
+} from 'fluid-lycoris'
+import { api, downloadLabel, type Download, type DownloadMeta } from '../api'
 import { useAuth } from '../hooks'
-import { GlobalLimitInput, QueueManager, SpeedPanel } from './QueueManager'
+import { activeMeta, GlobalLimitInput, QueueManager, RowCover, SpeedPanel } from './QueueManager'
 import { WIDE_MQ } from './PageActions'
 import { useFailToast } from './toast'
 import { TransfersCtx, type TransferList, type Transfers } from './transfers'
@@ -16,8 +26,8 @@ import { TransfersCtx, type TransferList, type Transfers } from './transfers'
  * rising from the bottom edge, on a desktop a panel beside the page. Both show
  * the rate over time, the whole queue's brake (pause or resume all, the global
  * rate limit for an admin) and the running and waiting downloads as rows,
- * each to pause or go on with. "Manage" turns those rows into the full cards
- * (reorder, limits, selection); the finished downloads are the second list.
+ * each to pause or cancel. "Manage" lets the same rows be selected, moved and
+ * limited; the finished downloads are the second list.
  */
 export function TransfersProvider({ children, panel }: { children: ReactNode; panel?: HTMLElement | null }) {
   const [shown, setShown] = useState(false)
@@ -56,7 +66,7 @@ function TransferView({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const body = <TransferBody list={list} onList={onList} />
+  const body = <TransferBody list={list} onList={onList} onClose={onClose} />
   if (wide) {
     const side = (
       <SidePanel
@@ -95,8 +105,17 @@ function TransferView({
   )
 }
 
-function TransferBody({ list, onList }: { list: TransferList; onList: (list: TransferList) => void }) {
+function TransferBody({
+  list,
+  onList,
+  onClose,
+}: {
+  list: TransferList
+  onList: (list: TransferList) => void
+  onClose: () => void
+}) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const [manage, setManage] = useState(false)
   const qc = useQueryClient()
   const fail = useFailToast()
@@ -121,7 +140,7 @@ function TransferBody({ list, onList }: { list: TransferList; onList: (list: Tra
   })
   const anyActive = active.some((d) => d.status !== 'paused')
   const anyPaused = active.some((d) => d.status === 'paused')
-  const act = (d: Download, verb: 'pause' | 'resume') =>
+  const act = (d: Download, verb: 'pause' | 'resume' | 'cancel') =>
     api
       .post(`/api/downloads/${d.id}/${verb}`)
       .then(() => qc.invalidateQueries({ queryKey: ['downloads'] }))
@@ -164,25 +183,25 @@ function TransferBody({ list, onList }: { list: TransferList; onList: (list: Tra
       ) : (
         <ul className="divide-y divide-border-subtle">
           {active.map((d) => {
-            const { label, ep } = downloadLabel(d, meta)
+            const { label, ep, group } = downloadLabel(d, meta)
             const running = d.status === 'running'
             const pct = d.size > 0 ? (d.transferred / d.size) * 100 : 0
             return (
-              <li key={d.id} className="grid grid-cols-1 gap-1.5 py-2.5">
-                <div className="flex items-center gap-2">
+              <li key={d.id} className="grid grid-cols-1 gap-2 py-2.5">
+                <div className="flex items-center gap-3">
+                  <RowCover src={group?.cover} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm text-t-primary">{label}</span>
-                    <span className="block text-ctl-sm text-t-muted tabular-nums">
-                      {[ep, running ? fmtSpeed(d.bytesPerSec ?? 0) : t(`status.${d.status}`)]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
+                    <span className="block text-ctl-sm text-t-muted tabular-nums">{activeMeta(t, d, ep)}</span>
                   </span>
                   <IconButton
                     aria-label={`${d.status === 'paused' ? t('dash.resume') : t('dash.pause')}: ${label}`}
                     onClick={() => act(d, d.status === 'paused' ? 'resume' : 'pause')}
                   >
                     {d.status === 'paused' ? <Play aria-hidden /> : <Pause aria-hidden />}
+                  </IconButton>
+                  <IconButton aria-label={t('dash.cancelRow', { name: label })} onClick={() => act(d, 'cancel')}>
+                    <X aria-hidden />
                   </IconButton>
                 </div>
                 <Progress value={pct} size="sm" wave active={running} label={`${label} ${ep}`.trim()} />
@@ -208,7 +227,24 @@ function TransferBody({ list, onList }: { list: TransferList; onList: (list: Tra
           { value: 'history', label: `${t('dash.history')} (${downloads.length - active.length})` },
         ]}
       />
-      {list === 'history' ? <QueueManager key="history" part="history" /> : activeList}
+      {list === 'history' ? (
+        <>
+          <QueueManager key="history" part="history" />
+          <Link
+            to="/history"
+            className="t-link justify-self-start"
+            onClick={(e) => {
+              e.preventDefault()
+              onClose()
+              afterBackEntry(() => navigate('/history'))
+            }}
+          >
+            {t('dash.fullHistory')}
+          </Link>
+        </>
+      ) : (
+        activeList
+      )}
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import {
   ArrowRight,
   ArrowUpToLine,
+  Ban,
   Check,
   ChevronDown,
   ChevronRight,
@@ -11,7 +12,6 @@ import {
   GripVertical,
   Pause,
   Play,
-  RefreshCw,
   RotateCcw,
   Trash2,
   TriangleAlert,
@@ -20,15 +20,6 @@ import {
 } from 'lucide-react'
 
 // icon per download status, shown inside the t-label chips (inline-flex, 4px gap)
-// the order a download moves through, for the status chip's roll direction
-const STATUS_STEP: Record<Download['status'], number> = {
-  paused: 0,
-  queued: 1,
-  running: 2,
-  done: 3,
-  error: 3,
-  canceled: 3,
-}
 const STATUS_ICON: Record<Download['status'], LucideIcon> = {
   running: Play,
   queued: Clock,
@@ -38,6 +29,7 @@ const STATUS_ICON: Record<Download['status'], LucideIcon> = {
   canceled: X,
 }
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { Trans, useTranslation } from 'react-i18next'
 import { flushSync } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
@@ -50,20 +42,17 @@ import {
   Cover,
   Digits,
   EmptyState,
+  IconButton,
   Input,
   localTransition,
-  Panel,
+  Progress,
   Segmented,
   Select,
   Skeleton,
-  Slot,
-  StatTile,
   SwipeRow,
   Toolbar,
-  TransferCard,
   TrendChart,
   useMediaQuery,
-  type BadgeTone,
   type SwipeAction,
 } from 'fluid-lycoris'
 import {
@@ -172,41 +161,27 @@ export function QueueManager({ part }: { part: 'queue' | 'history' }) {
   // fills, turns green and the status rolls over to done, then the row folds
   // away and the next one moves up. Without it a finished file simply vanished
   // from the queue between two polls.
-  const [leaving, setLeaving] = useState<{ d: Download; hero: boolean; gone: boolean }[]>([])
-  const wasActive = useRef(new Map<number, boolean>())
+  const [leaving, setLeaving] = useState<{ d: Download; gone: boolean }[]>([])
+  const wasActive = useRef(new Set<number>())
   const leavingIds = new Set(leaving.map((l) => l.d.id))
   const matched = activeAll.filter((d) => nameMatch(d, query))
   // the waiting rows in the order they will start
   const byQueue = (a: Download, b: Download) => a.queuePos - b.queuePos || a.id - b.id
-  // the transfer in progress leads the queue as the hero card; while nothing
-  // runs, the next one to start takes its place
-  const hero =
-    matched.find((d) => d.status === 'running') ??
-    matched.filter((d) => d.status === 'queued').sort(byQueue)[0] ??
-    matched[0]
-  const rank = (d: Download) => (d === hero ? 0 : d.status === 'running' ? 1 : d.status === 'paused' ? 2 : 3)
-  const active = [...matched].sort((a, b) => rank(a) - rank(b) || (rank(a) === 3 ? byQueue(a, b) : 0))
+  // what runs leads, what is paused follows, then the waiting rows
+  const rank = (d: Download) => (d.status === 'running' ? 0 : d.status === 'paused' ? 1 : 2)
+  const active = [...matched].sort((a, b) => rank(a) - rank(b) || byQueue(a, b))
   useEffect(() => {
     const done = downloads.filter((d) => d.status === 'done' && wasActive.current.has(d.id) && !leavingIds.has(d.id))
     if (done.length > 0) {
-      setLeaving((l) => [
-        ...l,
-        ...done.map((d) => ({
-          d,
-          hero: wasActive.current.get(d.id)!,
-          gone: false,
-        })),
-      ])
+      setLeaving((l) => [...l, ...done.map((d) => ({ d, gone: false }))])
       const ids = new Set(done.map((d) => d.id))
       setTimeout(() => setLeaving((l) => l.map((x) => (ids.has(x.d.id) ? { ...x, gone: true } : x))), LEAVE_MS)
       setTimeout(() => setLeaving((l) => l.filter((x) => !ids.has(x.d.id))), LEAVE_MS + FOLD_MS)
     }
-    wasActive.current = new Map(activeAll.map((d) => [d.id, d === hero]))
+    wasActive.current = new Set(activeAll.map((d) => d.id))
     // the snapshot is of this render's list; it only has to follow `downloads`
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [downloads])
-  // the leaving row keeps the hero's place while it folds
-  const leavingHero = leaving.find((l) => l.hero)?.d
   const shown = [...leaving.map((l) => l.d), ...active]
 
   // what the reorder works on: every queued row, a search filter or not - the
@@ -488,64 +463,52 @@ export function QueueManager({ part }: { part: 'queue' | 'history' }) {
         checked={allActiveSelected}
         onChange={() => toggleSection(activeIds, allActiveSelected)}
       />
-      {/* the checkbox and the search share the first row on a phone,
-          the bulk controls take the second */}
       <Input
-        className="min-w-0 flex-1 font-mono text-xs sm:max-w-72 sm:flex-none"
+        className="min-w-0 flex-1 font-mono text-xs"
         type="search"
         placeholder={t('dash.search')}
         aria-label={t('dash.search')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <Toolbar className="ml-auto basis-full sm:basis-auto">
-        {many && (
-          <Button
-            size="sm"
-            variant="danger"
-            disabled={bulk.isPending}
-            onClick={async () => {
-              if (
-                await confirm({
-                  message: t('dash.cancelAllConfirm'),
-                  destructive: true,
-                })
-              )
-                bulk.mutate({ a: 'cancel' })
-            }}
-          >
-            <X aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />
-            {t('dash.cancelAll')}
-          </Button>
-        )}
-      </Toolbar>
+      {many && (
+        <Button
+          size="sm"
+          variant="danger"
+          aria-label={t('dash.cancelAll')}
+          title={t('dash.cancelAll')}
+          disabled={bulk.isPending}
+          onClick={async () => {
+            if (
+              await confirm({
+                message: t('dash.cancelAllConfirm'),
+                destructive: true,
+              })
+            )
+              bulk.mutate({ a: 'cancel' })
+          }}
+        >
+          <Ban aria-hidden size="1em" />
+        </Button>
+      )}
     </Toolbar>
   )
   const transfer = (
     <section aria-label={t('dash.transferSection')} className="min-w-0">
       {queueTools}
 
-      {/* the first answer is still out: a card in the hero's shape and
-                two rows, so the page does not jump when it lands. Only then -
-                a refetch never shows this */}
+      {/* the first answer is still out: rows in the list's shape, so the page
+          does not jump when it lands. Only then - a refetch never shows this */}
       {isLoading && (
-        <div role="status" aria-label={t('app.loading')} className="flex animate-pulse flex-col gap-3">
-          <Panel className="flex gap-4 p-4">
-            <Skeleton shape="cover" />
-            <div className="min-w-0 flex-1 space-y-2.5 py-1">
-              <Skeleton className="w-2/3" />
-              <Skeleton className="w-1/3" />
-              <Skeleton shape="block" className="mt-4 h-2 w-full" />
-            </div>
-          </Panel>
-          {[0, 1].map((i) => (
-            <Panel key={i} className="flex gap-3 p-3">
+        <div role="status" aria-label={t('app.loading')} className="flex animate-pulse flex-col gap-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex gap-3">
               <Skeleton shape="cover" size="sm" />
               <div className="min-w-0 flex-1 space-y-2 py-1">
                 <Skeleton className="w-1/2" />
                 <Skeleton shape="block" className="h-1 w-full" />
               </div>
-            </Panel>
+            </div>
           ))}
         </div>
       )}
@@ -569,7 +532,7 @@ export function QueueManager({ part }: { part: 'queue' | 'history' }) {
             />
           </p>
         ))}
-      <div ref={queueList} className="flex flex-col gap-3">
+      <div ref={queueList} className="-mx-2 divide-y divide-border-subtle">
         {/* oxlint-disable-next-line react/refs -- the row helpers build handlers; the ref is read when one fires, not here */}
         {shown.map((d) => (
           <Press
@@ -585,21 +548,12 @@ export function QueueManager({ part }: { part: 'queue' | 'history' }) {
                 d={d}
                 meta={meta}
                 watches={watches}
-                variant={d === (leavingHero ?? hero) ? 'hero' : 'row'}
                 selected={selected.has(d.id)}
                 onSelect={(shift) => selectRow(d.id, shift)}
-                onAction={(verb) => action.mutate({ id: d.id, verb })}
                 menu={d.status === 'done' ? undefined : rowActions(d)}
                 // a search shows a slice of the queue; reordering a slice
                 // would move rows the reader cannot see
-                reorder={
-                  d.status === 'queued' && queued.length > 1 && !filtering
-                    ? {
-                        handle: handle(d.id),
-                        toFront: queuedIds[0] === d.id ? undefined : () => moveQueued(d.id, 0, false),
-                      }
-                    : undefined
-                }
+                reorder={d.status === 'queued' && queued.length > 1 && !filtering ? handle(d.id) : undefined}
               />
             </SwipeRow>
           </Press>
@@ -624,8 +578,8 @@ export function QueueManager({ part }: { part: 'queue' | 'history' }) {
           <Input
             className="min-w-0 flex-1 font-mono text-xs sm:max-w-72 sm:flex-none"
             type="search"
-            placeholder={phone ? t('dash.searchShort') : t('dash.search')}
-            aria-label={t('dash.search')}
+            placeholder={phone ? t('dash.searchShort') : t('dash.searchHistory')}
+            aria-label={t('dash.searchHistory')}
             value={historyQuery}
             onChange={(e) => setHistoryQuery(e.target.value)}
           />
@@ -718,56 +672,51 @@ export function QueueManager({ part }: { part: 'queue' | 'history' }) {
         {/* not <EmptyState>: this one is the compact p-6/text-sm
                       variant, and its padding must not be overridden */}
         {finished.length === 0 && historyFiltering && (
-          <Panel className="p-6 text-center text-sm text-t-muted">{t('dash.noMatches')}</Panel>
+          <p className="p-6 text-center text-sm text-t-muted">{t('dash.noMatches')}</p>
         )}
-        {/* one bracketed block with hairlines between the rows,
-                      the sync summary's recipe: twenty bordered cards under
-                      each other read as twenty boxes, not as a list */}
-        <Panel className="mt-2">
-          <ul className="divide-y divide-border-subtle">
-            {/* oxlint-disable-next-line react/refs -- rowActions/swipeHistory build handlers; the ref is read when one fires, not here */}
-            {(() => {
-              // One unwritable directory fails every episode of a
-              // season, so the same explanation would repeat down the
-              // whole list - hundreds of pixels saying one thing. Spell
-              // a cause out on its first row and let the rest keep the
-              // short error text they had before.
-              const explained = new Set<string>()
-              return finishedShown.map((d) => {
-                const key = `${d.errorCode}|${dirOf(d.localPath)}`
-                const first = isFsErrorCode(d.errorCode) && !explained.has(key)
-                if (first) explained.add(key)
-                // the cover opens the title's card where the download
-                // belongs to a watch that carries one
-                const watchId = downloadLabel(d, meta).group?.watchId
-                const watch = watchId ? watches.find((w) => w.id === watchId) : undefined
-                return (
-                  <Press as="li" key={d.id} onLongPress={() => openRowSheet(d)}>
-                    <SwipeRow end={swipeHistory(d)}>
-                      <HistoryRow
-                        d={d}
-                        meta={meta}
-                        explain={first}
-                        selected={selected.has(d.id)}
-                        onSelect={(shift) => selectRow(d.id, shift)}
-                        onAction={(verb) => action.mutate({ id: d.id, verb })}
-                        menu={rowActions(d)}
-                        onCover={watch?.media ? () => openSeries(seriesTarget(watch)) : undefined}
-                        coverLabel={
-                          watch
-                            ? t('remote.detailsFor', {
-                                name: watchTitle(watch),
-                              })
-                            : undefined
-                        }
-                      />
-                    </SwipeRow>
-                  </Press>
-                )
-              })
-            })()}
-          </ul>
-        </Panel>
+        {/* hairlines between the rows, no boxes: the running list's recipe */}
+        <ul className="-mx-2 divide-y divide-border-subtle">
+          {/* oxlint-disable-next-line react/refs -- rowActions/swipeHistory build handlers; the ref is read when one fires, not here */}
+          {(() => {
+            // One unwritable directory fails every episode of a
+            // season, so the same explanation would repeat down the
+            // whole list - hundreds of pixels saying one thing. Spell
+            // a cause out on its first row and let the rest keep the
+            // short error text they had before.
+            const explained = new Set<string>()
+            return finishedShown.map((d) => {
+              const key = `${d.errorCode}|${dirOf(d.localPath)}`
+              const first = isFsErrorCode(d.errorCode) && !explained.has(key)
+              if (first) explained.add(key)
+              // the cover opens the title's card where the download
+              // belongs to a watch that carries one
+              const watchId = downloadLabel(d, meta).group?.watchId
+              const watch = watchId ? watches.find((w) => w.id === watchId) : undefined
+              return (
+                <Press as="li" key={d.id} onLongPress={() => openRowSheet(d)}>
+                  <SwipeRow end={swipeHistory(d)}>
+                    <HistoryRow
+                      d={d}
+                      meta={meta}
+                      explain={first}
+                      selected={selected.has(d.id)}
+                      onSelect={(shift) => selectRow(d.id, shift)}
+                      menu={rowActions(d)}
+                      onCover={watch?.media ? () => openSeries(seriesTarget(watch)) : undefined}
+                      coverLabel={
+                        watch
+                          ? t('remote.detailsFor', {
+                              name: watchTitle(watch),
+                            })
+                          : undefined
+                      }
+                    />
+                  </SwipeRow>
+                </Press>
+              )
+            })
+          })()}
+        </ul>
         {finished.length > finishedShown.length && (
           <Button size="sm" className="mt-3" onClick={() => setShowAllHistory(true)}>
             {t('dash.showAllHistory', { count: finished.length })}
@@ -782,7 +731,9 @@ export function QueueManager({ part }: { part: 'queue' | 'history' }) {
               bar sat at its foot with a screen's worth of nothing between it
               and the rows */
   const selectionFooter = selected.size > 0 && (
-    <div className={wide ? 'order-4 lg:col-start-1' : 'sticky -bottom-4 z-10 -mx-5 -mb-4 bg-bg-card pb-(--safe-b)'}>
+    <div
+      className={wide ? 'order-4 lg:col-start-1' : 'sticky -bottom-4 z-10 -mx-5 -mb-4 bg-bg-secondary pb-(--safe-b)'}
+    >
       {/* -bottom-4: a sticky box stops at the padding edge of its scroller, and
           rows showed through the gap. The queue is inside the transfers sheet on
           a phone, a modal: the shell's footer is behind it and inert, so the bar
@@ -836,7 +787,17 @@ export function QueueManager({ part }: { part: 'queue' | 'history' }) {
                 size="sm"
                 variant="danger"
                 disabled={bulk.isPending}
-                onClick={() => bulk.mutate({ a: 'cancel', ids: activeSelected })}
+                onClick={async () => {
+                  if (
+                    activeSelected.length > 1 &&
+                    !(await confirm({
+                      message: t('dash.cancelSelectedConfirm', { count: activeSelected.length }),
+                      destructive: true,
+                    }))
+                  )
+                    return
+                  bulk.mutate({ a: 'cancel', ids: activeSelected })
+                }}
               >
                 <X aria-hidden size="1em" className="inline align-[-0.125em] sm:mr-1" />
                 <span className="max-sm:sr-only">{t('dash.cancel')}</span>
@@ -863,7 +824,17 @@ export function QueueManager({ part }: { part: 'queue' | 'history' }) {
                 size="sm"
                 variant="danger"
                 disabled={bulk.isPending}
-                onClick={() => bulk.mutate({ a: 'delete', ids: historySelected })}
+                onClick={async () => {
+                  if (
+                    historySelected.length > 1 &&
+                    !(await confirm({
+                      message: t('dash.clearHistoryConfirm', { count: historySelected.length }),
+                      destructive: true,
+                    }))
+                  )
+                    return
+                  bulk.mutate({ a: 'delete', ids: historySelected })
+                }}
               >
                 <Trash2 aria-hidden size="1em" className="inline align-[-0.125em] sm:mr-1" />
                 <span className="max-sm:sr-only">{t('dash.removeSelected')}</span>
@@ -905,19 +876,32 @@ export function SpeedPanel({ downloads }: { downloads: Download[] }) {
   // the mean of the last ten seconds, not the instant: a burst would swing
   // the arrival by hours. Nothing while it is still zero
   const avg = avgSpeed(10)
+  // the chart names its scale's top when nothing is picked: unlabelled it read as the rate above, twice
+  const peak = Math.max(...hist.slice(-span), 1)
   const mmss = (s: number) => ({
     m: Math.floor(s / 60),
     s: String(s % 60).padStart(2, '0'),
   })
   const age = (s: number) => (s === 0 ? t('dash.chartEnd') : t('dash.chartAgo', mmss(s)))
   return (
-    <div className="flex flex-col gap-3">
-      <Panel className="px-3 py-2 text-accent sm:px-4">
-        <Badge>{t('dash.speed')}</Badge>
-        <p className="mt-1 font-mono text-lg text-t-primary tabular-nums">
-          <Digits value={fmtSpeed(total)} />
-        </p>
-        <p className="text-[11px] text-t-muted">{t('dash.speedOver', { count: running.length })}</p>
+    <div>
+      <dl className="flex justify-between gap-4">
+        <div>
+          <dt className="text-xs text-t-muted">{t('dash.speed')}</dt>
+          <dd className="font-mono text-lg text-t-primary tabular-nums">
+            <Digits value={fmtSpeed(total)} />
+          </dd>
+          <dd className="text-xs text-t-muted">{t('dash.speedOver', { count: running.length })}</dd>
+        </div>
+        {avg > 0 && (
+          <div className="text-right">
+            <dt className="text-xs text-t-muted">{t('dash.remaining')}</dt>
+            <dd className="font-mono text-lg text-t-primary tabular-nums">{remaining(t, open / avg)}</dd>
+            <dd className="text-xs text-t-muted">{t('dash.remainingOpen', { size: fmtBytes(open) })}</dd>
+          </div>
+        )}
+      </dl>
+      <div className="text-accent">
         <TrendChart
           className="mt-3"
           values={hist}
@@ -927,7 +911,7 @@ export function SpeedPanel({ downloads }: { downloads: Download[] }) {
           minSpan={60}
           maxSpan={SPEED_SPAN}
           label={t('dash.speedChart', mmss(span))}
-          format={fmtSpeed}
+          format={(v) => (peak > 1 && v === peak ? t('dash.speedPeak', { speed: fmtSpeed(v) }) : fmtSpeed(v))}
           formatAge={age}
           startLabel={age(span)}
           endLabel={t('dash.chartEnd')}
@@ -943,14 +927,7 @@ export function SpeedPanel({ downloads }: { downloads: Download[] }) {
             label: t('dash.speedWindowMin', { count: Number(v) / 60 }),
           }))}
         />
-      </Panel>
-      {avg > 0 && (
-        <StatTile
-          label={t('dash.remaining')}
-          value={remaining(t, open / avg)}
-          detail={t('dash.remainingOpen', { size: fmtBytes(open) })}
-        />
-      )}
+      </div>
     </div>
   )
 }
@@ -965,25 +942,22 @@ const seriesTarget = (w: Watch) => ({
   title: w.titleOverride || undefined,
 })
 
-export function StatusChip({ status }: { status: Download['status'] }) {
+/** A row's actions: behind a menu, or - when there is only one - as that button itself, one tap less. */
+function RowMenu({ name, menu }: { name: string; menu: { title: string; actions: SheetAction[] } }) {
   const { t } = useTranslation()
-  const tone: BadgeTone =
-    status === 'done'
-      ? 'ok'
-      : status === 'error'
-        ? 'err'
-        : status === 'running'
-          ? 'accent'
-          : status === 'paused'
-            ? 'warn'
-            : 'neutral'
-  const Icon = STATUS_ICON[status]
-  return (
-    <Badge tone={tone}>
-      <Icon aria-hidden size="1em" />
-      {t(`status.${status}`)}
-    </Badge>
-  )
+  const only = menu.actions.length === 1 && menu.actions[0].icon ? menu.actions[0] : undefined
+  if (only)
+    return (
+      <IconButton
+        aria-label={`${only.label}: ${name}`}
+        title={only.label}
+        className={only.danger ? 'text-err' : undefined}
+        onClick={only.onClick}
+      >
+        {only.icon}
+      </IconButton>
+    )
+  return <ActionMenu label={t('dash.moreActions', { name })} title={menu.title} actions={menu.actions} />
 }
 
 // Selection checkbox: click toggles, shift-click selects a range (handled by
@@ -1119,23 +1093,6 @@ function PathLink({ path, to }: { path: string; to: string }) {
   )
 }
 
-// DetailsToggle is the chevron that opens a download's metadata: a square
-// small button, the same box as the row's other actions.
-function DetailsToggle({ open, name, onToggle }: { open: boolean; name: string; onToggle: () => void }) {
-  const { t } = useTranslation()
-  return (
-    <Button
-      size="sm"
-      className="aspect-square px-0!"
-      aria-expanded={open}
-      aria-label={t('dash.details', { name })}
-      onClick={onToggle}
-    >
-      {open ? <ChevronDown aria-hidden size="1.2em" /> : <ChevronRight aria-hidden size="1.2em" />}
-    </Button>
-  )
-}
-
 // DownloadDetails is the expanded half of a queue or history row: what the file
 // becomes, where it comes from, where it lands, and the pages that describe it.
 // Shared by both row types so they cannot drift apart. Labels are small caps
@@ -1215,187 +1172,146 @@ function DownloadDetails({ d, meta }: { d: Download; meta?: DownloadMeta }) {
   )
 }
 
+/** A download's poster, a button to the title's card where there is one. */
+export function RowCover({ src, onOpen, label }: { src?: string; onOpen?: () => void; label?: string }) {
+  // a spacer keeps the text column flush down a divided list; the hatched
+  // placeholder on every unmatched row would be noise
+  if (!src) return <span aria-hidden className="w-10 shrink-0" />
+  const img = <Cover src={src} size="sm" loading="lazy" />
+  if (!onOpen) return img
+  return (
+    <button type="button" aria-label={label} onClick={onOpen} className="shrink-0 cursor-pointer rounded-xs">
+      {img}
+    </button>
+  )
+}
+
+/** The second line of a running or waiting row: the episode, then how it goes. One short line on a phone. */
+export const activeMeta = (t: TFunction, d: Download, ep: string) =>
+  [ep, d.status === 'running' ? fmtSpeed(d.bytesPerSec ?? 0) : t(`status.${d.status}`)].filter(Boolean).join(' · ')
+
+// DownloadRow is a running or waiting download while managing the queue: the
+// plain row of the list plus a box to select it, a grip to move it and all its
+// actions behind one button. The rate limit is set once in a blue moon and
+// opens with the details.
 function DownloadRow({
   d,
   meta,
   watches,
-  variant,
   selected,
   onSelect,
-  onAction,
   reorder,
   menu,
 }: {
   d: Download
   meta?: DownloadMeta
   watches: Watch[]
-  variant: 'hero' | 'row'
   selected: boolean
   onSelect: (shift: boolean) => void
-  onAction: (verb: string) => void
-  /** a queued row among others: the drag handle, and the jump to the front */
-  reorder?: {
-    handle: ReturnType<ReturnType<typeof useDragReorder>>
-    toFront?: () => void
-  }
+  /** a queued row among others: its drag handle */
+  reorder?: ReturnType<ReturnType<typeof useDragReorder>>
   /** every action of the row, behind its ⋯ button */
   menu?: { title: string; actions: SheetAction[] }
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const pct = d.size > 0 ? Math.min(100, (d.transferred / d.size) * 100) : 0
+  const pct = d.status === 'done' ? 100 : d.size > 0 ? Math.min(100, (d.transferred / d.size) * 100) : 0
   const { label, ep, name, group } = downloadLabel(d, meta)
-  const running = d.status === 'running'
-  // the hero says what it is loading: year, studio and score of the series,
-  // which only the watch behind the folder knows
   const watch = group?.watchId ? watches.find((w) => w.id === group.watchId) : undefined
-  const media = variant === 'hero' ? watch?.media : undefined
   const openSeries = useOpenSeries()
-  const about = media
-    ? [media.seasonYear || null, media.studios?.[0], media.averageScore ? `${media.averageScore} %` : null]
-        .filter(Boolean)
-        .join(' · ')
-    : undefined
-  // the arrival, from the backend's own smoothed rate; nothing while the
-  // rate is still zero, a division by that is not a time
-  const eta = running && d.bytesPerSec ? remaining(t, (d.size - d.transferred) / d.bytesPerSec) : null
-  // each figure keeps to one piece and the line breaks only at the dots: a
-  // phone breaks the line, and "26.7 / KiB/s" split across two is not a
-  // rate. The separators sit between the pieces, not inside them - inside,
-  // the whole line was one unbreakable run and ran off the card
-  const stats = [
-    `${fmtBytes(d.transferred)} / ${fmtBytes(d.size)}`,
-    running && d.bytesPerSec != null ? fmtSpeed(d.bytesPerSec) : null,
-    eta,
-  ]
-    .filter(Boolean)
-    .flatMap((part, i) => [
-      i > 0 ? (
-        <span key={`sep${i}`} aria-hidden>
-          {' · '}
-        </span>
-      ) : null,
-      <span key={i} className="whitespace-nowrap">
-        {part}
-      </span>,
-    ])
+  const retrying = isRetrying(d)
   return (
-    <TransferCard
-      variant={variant}
-      selected={selected}
-      leading={
-        // the grip sits under the checkbox in the same narrow column, so a
-        // queued row keeps its poster and title where a running row has them
-        <div className="flex shrink-0 flex-col items-center gap-2">
-          <SelectBox checked={selected} name={name} onSelect={onSelect} />
-          {reorder && (
-            <button
-              type="button"
-              {...reorder.handle}
-              aria-label={t('dash.reorder', { name })}
-              aria-keyshortcuts="ArrowUp ArrowDown Home End"
-              className="-mx-2 flex min-h-11 items-center justify-center self-stretch rounded-md px-2 text-t-muted hover:text-t-primary"
-            >
-              <GripVertical aria-hidden size="1.1em" />
-            </button>
-          )}
-        </div>
-      }
-      cover={group?.cover}
-      onCover={watch?.media ? () => openSeries(seriesTarget(watch)) : undefined}
-      coverLabel={watch?.media ? t('remote.detailsFor', { name: watchTitle(watch) }) : undefined}
-      title={label}
-      subtitle={label !== name ? name : undefined}
-      badges={
-        <>
-          {/* a waiting retry is still 'queued', and "queued" alone would hide
-              that this download already failed once. The countdown replaces
-              the status chip rather than joining it: two chips saying when
-              this row will run is one too many for a phone line. */}
-          {isRetrying(d) ? (
-            <Badge tone="warn">
-              <RefreshCw aria-hidden size="1em" />
-              {t('dash.retryIn', {
-                n: d.attempts ?? 1,
-                when: countdown(t, d.retryAt!, true),
-              })}
-            </Badge>
-          ) : (
-            // the status rolls over rather than swapping: queued, then
-            // running, then done reads as one chip moving on
-            <Slot step={STATUS_STEP[d.status]}>
-              <StatusChip status={d.status} />
-            </Slot>
-          )}
-          {ep && <Badge tone="accent">{ep}</Badge>}
-          {/* why it is waiting, in the row's own words - a countdown without
-              a reason is an unexplained pause */}
-          {isRetrying(d) && d.error && (
-            <span className="flex max-w-64 items-center text-xs text-err">
-              <span className="truncate">{netErrorText(d.error)}</span>
-              <Hint text={d.error} />
+    // opaque, so the swipe's ground stays hidden until the row moves
+    <div className={`grid grid-cols-1 gap-2 px-2 py-2.5 ${selected ? 'bg-bg-hover' : 'bg-bg-secondary'}`}>
+      <div className="flex items-center gap-3">
+        <SelectBox checked={selected} name={name} onSelect={onSelect} />
+        <RowCover
+          src={group?.cover}
+          onOpen={watch?.media ? () => openSeries(seriesTarget(watch)) : undefined}
+          label={watch?.media ? t('remote.detailsFor', { name: watchTitle(watch) }) : undefined}
+        />
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 block text-sm break-words hyphens-none text-t-primary" title={d.remotePath}>
+              {label}
             </span>
+            {/* a waiting retry is still 'queued', and that word alone would
+                hide that this download already failed once */}
+            <span className={`mt-0.5 block text-xs tabular-nums ${retrying ? 'text-warn' : 'text-t-muted'}`}>
+              {retrying
+                ? [ep, t('dash.retryIn', { n: d.attempts ?? 1, when: countdown(t, d.retryAt!, true) })]
+                    .filter(Boolean)
+                    .join(' · ')
+                : activeMeta(t, d, ep)}
+            </span>
+          </span>
+          {open ? (
+            <ChevronDown aria-hidden size="1.2em" className="shrink-0 text-t-muted" />
+          ) : (
+            <ChevronRight aria-hidden size="1.2em" className="shrink-0 text-t-muted" />
           )}
-        </>
-      }
-      meta={about}
-      stats={stats}
-      trailing={
-        <div className="flex shrink-0 items-start gap-1">
-          {menu && <ActionMenu label={t('dash.moreActions', { name })} title={menu.title} actions={menu.actions} />}
-          <DetailsToggle open={open} name={name} onToggle={() => setOpen((o) => !o)} />
+        </button>
+        {reorder && (
+          <button
+            type="button"
+            {...reorder}
+            aria-label={t('dash.reorder', { name })}
+            aria-keyshortcuts="ArrowUp ArrowDown Home End"
+            className="flex min-h-11 w-8 shrink-0 items-center justify-center rounded-md text-t-muted hover:text-t-primary"
+          >
+            <GripVertical aria-hidden size="1.1em" />
+          </button>
+        )}
+        {menu && <RowMenu name={name} menu={menu} />}
+      </div>
+      {/* why it is waiting, in the row's own words - a countdown without a
+          reason is an unexplained pause */}
+      {retrying && d.error && (
+        <p className="flex items-center text-xs text-err">
+          <span className="truncate">{netErrorText(d.error)}</span>
+          <Hint text={d.error} about={name} />
+        </p>
+      )}
+      <Progress
+        value={pct}
+        size="sm"
+        wave
+        active={d.status === 'running'}
+        tone={d.status === 'done' ? 'ok' : undefined}
+        label={t('dash.progressOf', { name })}
+      />
+      {open && (
+        <div>
+          {d.status !== 'done' && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-t-muted">
+              <span className="font-mono tabular-nums">
+                {/* the arrival, from the backend's own smoothed rate; nothing while it is still zero */}
+                {[
+                  `${fmtBytes(d.transferred)} / ${fmtBytes(d.size)}`,
+                  d.status === 'running' && d.bytesPerSec && remaining(t, (d.size - d.transferred) / d.bytesPerSec),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              <RateLimitInput d={d} />
+            </div>
+          )}
+          <DownloadDetails d={d} meta={meta} />
         </div>
-      }
-      percent={d.status === 'done' ? 100 : pct}
-      progressLabel={t('dash.progressOf', { name })}
-      active={running}
-      tone={d.status === 'done' ? 'ok' : undefined}
-      actions={
-        d.status === 'done' ? undefined : (
-          <>
-            {/* in a narrow card the buttons drop their captions and keep the icon,
-              which is what leaves the limit control room to stay on the line */}
-            {running || d.status === 'queued' ? (
-              <Button size="sm" className="shrink-0" aria-label={t('dash.pause')} onClick={() => onAction('pause')}>
-                <Pause aria-hidden size="1em" className="inline align-[-0.125em] @3xl:mr-1" />
-                <span className="hidden @3xl:inline">{t('dash.pause')}</span>
-              </Button>
-            ) : (
-              <Button size="sm" className="shrink-0" aria-label={t('dash.resume')} onClick={() => onAction('resume')}>
-                <Play aria-hidden size="1em" className="inline align-[-0.125em] @3xl:mr-1" />
-                <span className="hidden @3xl:inline">{t('dash.resume')}</span>
-              </Button>
-            )}
-            {reorder?.toFront && (
-              <Button size="sm" className="shrink-0" aria-label={t('dash.toFront')} onClick={reorder.toFront}>
-                <ArrowUpToLine aria-hidden size="1em" className="inline align-[-0.125em] @3xl:mr-1" />
-                <span className="hidden @3xl:inline">{t('dash.toFront')}</span>
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="danger"
-              className="shrink-0"
-              aria-label={t('dash.cancel')}
-              onClick={() => onAction('cancel')}
-            >
-              <X aria-hidden size="1em" className="inline align-[-0.125em] @3xl:mr-1" />
-              <span className="hidden @3xl:inline">{t('dash.cancel')}</span>
-            </Button>
-            <RateLimitInput d={d} />
-          </>
-        )
-      }
-    >
-      {open && <DownloadDetails d={d} meta={meta} />}
-    </TransferCard>
+      )}
+    </div>
   )
 }
 
 // HistoryRow is a finished download: one list row, expandable to the same
 // details as a queue row. Worth expanding here too - the file exists now, so the
 // link into the local browser actually leads somewhere. The row itself carries
-// no buttons: retry and remove live in the expanded half, bulk selection covers
+// no buttons: retry and remove live in its menu, bulk selection covers
 // the many-at-once case, and the line is left to the title and one meta line.
 function HistoryRow({
   d,
@@ -1403,7 +1319,6 @@ function HistoryRow({
   explain,
   selected,
   onSelect,
-  onAction,
   onCover,
   coverLabel,
   menu,
@@ -1415,7 +1330,6 @@ function HistoryRow({
   explain: boolean
   selected: boolean
   onSelect: (shift: boolean) => void
-  onAction: (verb: string) => void
   /** with it the cover is a button opening the title's card */
   onCover?: () => void
   coverLabel?: string
@@ -1431,29 +1345,12 @@ function HistoryRow({
   return (
     // a div: the list item is the SwipeRow around it; opaque, so the swipe's
     // ground stays hidden until the row moves
-    <div className={`px-3 py-2 text-sm ${selected ? 'bg-bg-hover' : 'bg-bg-card'}`}>
+    <div className={`px-2 py-2.5 text-sm ${selected ? 'bg-bg-hover' : 'bg-bg-secondary'}`}>
       {/* box, cover, then the whole rest of the line is the details toggle -
           a sibling of the checkbox, never its parent */}
       <div className="flex items-center gap-3">
         <SelectBox checked={selected} name={name} onSelect={onSelect} />
-        {/* a spacer keeps the text column flush down a divided list; the
-            hatched placeholder on every unmatched row would be noise */}
-        {group?.cover ? (
-          onCover ? (
-            <button
-              type="button"
-              aria-label={coverLabel}
-              onClick={onCover}
-              className="shrink-0 cursor-pointer rounded-xs"
-            >
-              <Cover src={group.cover} size="sm" loading="lazy" />
-            </button>
-          ) : (
-            <Cover src={group.cover} size="sm" loading="lazy" />
-          )
-        ) : (
-          <span aria-hidden className="w-10 shrink-0" />
-        )}
+        <RowCover src={group?.cover} onOpen={onCover} label={coverLabel} />
         {/* no aria-label: the visible title and meta line are the button's
             name, aria-expanded says what it does */}
         <button
@@ -1463,7 +1360,7 @@ function HistoryRow({
           onClick={() => setOpen((o) => !o)}
         >
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm text-t-primary" title={d.remotePath}>
+            <span className="line-clamp-2 block text-sm break-words hyphens-none text-t-primary" title={d.remotePath}>
               {label}
             </span>
             {/* status, episode and size as one line of text: the chips this
@@ -1474,9 +1371,10 @@ function HistoryRow({
                   the body size without it */}
               <span className={`text-xs capitalize ${tone}`}>
                 <StatusIcon aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />
-                {t(`status.${d.status}`)}
+                {/* done is the normal end: the tick says it */}
+                <span className={d.status === 'done' ? 'sr-only' : ''}>{t(`status.${d.status}`)}</span>
               </span>
-              {ep && <span aria-hidden> · </span>}
+              {ep && d.status !== 'done' && <span aria-hidden> · </span>}
               {ep}
               <span aria-hidden> · </span>
               {fmtBytes(d.size)}
@@ -1488,7 +1386,7 @@ function HistoryRow({
             <ChevronRight aria-hidden size="1.2em" className="shrink-0 text-t-muted" />
           )}
         </button>
-        {menu && <ActionMenu label={t('dash.moreActions', { name })} title={menu.title} actions={menu.actions} />}
+        {menu && <RowMenu name={name} menu={menu} />}
       </div>
       {/* the failure gets its own line under the row, explained or not: inline
           it fought the title for the little width left, and on a tablet the
@@ -1502,28 +1400,7 @@ function HistoryRow({
           </p>
         )
       )}
-      {open && (
-        <>
-          <DownloadDetails d={d} meta={meta} />
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(d.status === 'error' || d.status === 'canceled') && (
-              <Button size="sm" onClick={() => onAction('resume')}>
-                <RotateCcw aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />
-                {t('dash.retry')}
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="danger"
-              aria-label={t('dash.remove', { id: d.id })}
-              onClick={() => onAction('delete')}
-            >
-              <Trash2 aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />
-              {t('dash.removeSelected')}
-            </Button>
-          </div>
-        </>
-      )}
+      {open && <DownloadDetails d={d} meta={meta} />}
     </div>
   )
 }
@@ -1591,7 +1468,7 @@ function LimitInput({
     // twice is a lot of phone screen. The caption goes screen-reader-only on a
     // phone rather than away, so the field keeps its accessible name
     <label className="ml-auto flex min-w-0 flex-nowrap items-center gap-2 text-xs text-t-muted">
-      <span className={caption ? 'shrink-0' : 'sr-only shrink-0 @3xl:not-sr-only'}>{label}</span>
+      <span className={caption ? 'shrink-0' : 'sr-only shrink-0'}>{label}</span>
       {/* the width needs the bang: .t-input sets width:100% unlayered, which
           beats a plain w-14 utility and lets the field eat the whole row. In a
           card it widens with the card's action row (the size container); a
@@ -1656,6 +1533,7 @@ function RateLimitInput({ d }: { d: Download }) {
   return (
     <LimitInput
       label={t('dash.limit')}
+      caption
       bytes={d.rateLimit}
       onSave={async (b) => {
         await api.put(`/api/downloads/${d.id}/ratelimit`, { rateLimit: b })

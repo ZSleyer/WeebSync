@@ -87,3 +87,18 @@ export function useFold(key: string) {
   }
   return { open, onToggle, controls: `td-${key}-body` }
 }
+
+/**
+ * A file name read as a title, for downloads the catalog has no series for:
+ * without the extension and the bracketed tags, dots and underscores as
+ * spaces. Falls back to the name when nothing is left.
+ */
+export function plainName(name: string): string {
+  const base = name.replace(/\.[a-z0-9]{2,4}$/i, '')
+  const bare = base.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')
+  const spaced = /\s/.test(bare.trim()) ? bare : bare.replace(/[._]+/g, ' ')
+  return spaced.replace(/\s+/g, ' ').trim() || name
+}
+
+/** the one letter a small cover without art shows: a whole title would wrap letter by letter */
+export const coverInitial = (title: string): string => Array.from(title.replace(/^\W+/u, ''))[0] ?? ''

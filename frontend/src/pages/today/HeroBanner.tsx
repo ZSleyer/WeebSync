@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigationType } from 'react-router'
-import { useMediaQuery } from 'fluid-lycoris'
+import { Help, useMediaQuery } from 'fluid-lycoris'
 import { api } from '../../api'
 import type { Schemas } from '../../api.gen'
 import { useSeriesModal } from '../../components/SeriesModal'
@@ -301,25 +301,20 @@ export function HeroBanner({ date, status, statusLoading }: HeroBannerProps) {
         <p className="td-date t-wipe" style={{ '--i': 0 } as CSSProperties}>
           {date}
         </p>
-        {noWatches ? (
-          <p className="td-cta t-wipe" style={{ '--i': 1 } as CSSProperties}>
-            <span>{t('today.ctaText')}</span>
-            <Link to="/watches" className="t-btn t-btn--primary">
+        <p className="td-status t-wipe" style={{ '--i': 1 } as CSSProperties} data-loading={statusLoading || undefined}>
+          {status.map((s, i) => (
+            <span key={i}>
+              {i > 0 && <i aria-hidden />}
+              {s}
+            </span>
+          ))}
+        </p>
+        {noWatches && (
+          <p className="td-cta t-wipe" style={{ '--i': 2 } as CSSProperties}>
+            <Link to="/files" className="t-btn t-btn--primary">
               {t('today.ctaButton')}
             </Link>
-          </p>
-        ) : (
-          <p
-            className="td-status t-wipe"
-            style={{ '--i': 1 } as CSSProperties}
-            data-loading={statusLoading || undefined}
-          >
-            {status.map((s, i) => (
-              <span key={i}>
-                {i > 0 && <i aria-hidden />}
-                {s}
-              </span>
-            ))}
+            <Help about={t('today.ctaButton')}>{t('today.ctaText')}</Help>
           </p>
         )}
       </div>

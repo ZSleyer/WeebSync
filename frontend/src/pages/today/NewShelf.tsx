@@ -12,8 +12,9 @@ import { filesLink } from '../../components/playLinks'
 import { useSeriesModal } from '../../components/SeriesModal'
 import ActionSheet, { type SheetAction } from '../../components/ActionSheet'
 import Press from '../../components/Press'
+import { useToast } from '../../components/toast'
 import { endedAt, langChip } from './history'
-import { seriesTarget, useRiseOnData } from './shared'
+import { plainName, seriesTarget, useRiseOnData } from './shared'
 
 /** how far back "new here" reaches */
 const NEW_DAYS = 7
@@ -46,7 +47,7 @@ const resChip = (res?: number) => (!res ? '' : res >= 2160 ? '4K' : `${res}p`)
 /**
  * "Neu da": what landed this week, one cover per series with the episode's
  * resolution and languages on it and its title under it. A tile opens the
- * series at its title; "Ältere" leads to the whole history. A right click, the
+ * series at its title; "History" leads to the whole history. A right click, the
  * keyboard's menu key or a long press opens the download's menu - the queue's
  * own for a finished download: open the series, remove it.
  */
@@ -65,7 +66,10 @@ export function NewShelf({
   const now = useNow()
   const navigate = useNavigate()
   const { open } = useSeriesModal()
-  const shelf = newArrivals(downloads, meta, now)
+  const toast = useToast()
+  // tiles removed and waiting on their toast, so undo is a take-back
+  const [gone, setGone] = useState<ReadonlySet<number>>(new Set())
+  const shelf = newArrivals(downloads, meta, now).filter(({ d }) => !gone.has(d.id))
   const body = useRef<HTMLDivElement>(null)
   useRiseOnData(body, !loading)
   const qc = useQueryClient()
@@ -87,7 +91,7 @@ export function NewShelf({
         title={t('dash.newHere')}
         action={
           <Link to="/history" className="t-link">
-            {t('today.older')}
+            {t('history.title')}
           </Link>
         }
       />
@@ -108,7 +112,7 @@ export function NewShelf({
             : shelf.map(({ d, label }, i) => {
                 const { group, item } = label
                 const watch = group?.watchId ? watches.find((w) => w.id === group.watchId) : undefined
-                const title = group?.title || label.name
+                const title = group?.title || plainName(label.name)
                 const at = endedAt(d)
                 const fresh = now - at < FRESH_MS
                 const ep = item?.episode
@@ -148,18 +152,32 @@ export function NewShelf({
                         : []),
                       {
                         key: 'remove',
-                        label: t('dash.removeSelected'),
+                        label: t('dash.removeFromHistory'),
                         icon: <Trash2 {...ico} />,
                         danger: true,
-                        onClick: () =>
-                          remove.mutate(d.id, {
-                            // the tile leaves the shelf: the focus moves on to
-                            // its neighbour instead of falling to the page
-                            onSuccess: () => {
-                              const near = shelf[i + 1] ?? shelf[i - 1]
-                              if (near) tiles.current.get(near.d.id)?.focus({ preventScroll: true })
-                            },
-                          }),
+                        onClick: () => {
+                          const drop = (on: boolean) =>
+                            setGone((g) => {
+                              const next = new Set(g)
+                              if (on) next.add(d.id)
+                              else next.delete(d.id)
+                              return next
+                            })
+                          drop(true)
+                          // the tile leaves the shelf: the focus moves on to
+                          // its neighbour instead of falling to the page
+                          const near = shelf[i + 1] ?? shelf[i - 1]
+                          if (near) tiles.current.get(near.d.id)?.focus({ preventScroll: true })
+                          toast({
+                            message: t('dash.removedFromHistory'),
+                            undo: () => drop(false),
+                            commit: () =>
+                              remove.mutateAsync(d.id).then(
+                                () => drop(false),
+                                () => drop(false),
+                              ),
+                          })
+                        },
                       },
                     ],
                   })
@@ -181,14 +199,16 @@ export function NewShelf({
                       className="td-tile"
                       data-fresh={fresh || undefined}
                       // the caption and chips are decorative: the name carries what the tile shows
-                      aria-label={[title, ep || label.name, item?.title, when].filter(Boolean).join(', ')}
+                      aria-label={[title, ep || (group?.title ? label.name : ''), item?.title, when]
+                        .filter(Boolean)
+                        .join(', ')}
                       onClick={go}
                       onContextMenu={onContextMenu}
                     >
                       <span className="td-cv">
                         <CoverImg
                           set={coverSet({ large: group?.cover, extraLarge: group?.coverLarge })}
-                          title={title}
+                          title={group?.title ? title : undefined}
                           sizes={TILE_SIZES}
                           eager={i < 4}
                           priority={false}
@@ -203,7 +223,7 @@ export function NewShelf({
                       </span>
                       <span className="td-capt" aria-hidden>
                         <b>{title}</b>
-                        <span>{ep || label.name}</span>
+                        <span>{ep || (group?.title ? label.name : '\u00a0')}</span>
                         <span>{item?.title || '\u00a0'}</span>
                         <span className="td-when">{when}</span>
                       </span>

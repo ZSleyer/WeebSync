@@ -18,8 +18,9 @@ import {
   type HistFilter,
   type HistKind,
 } from './today/history'
+import { failureText } from './today/needs'
 import { LoadError } from './today/LoadError'
-import { seriesTarget } from './today/shared'
+import { coverInitial, plainName, seriesTarget } from './today/shared'
 import './today/today.css'
 
 const MARKS: Record<HistKind, string> = {
@@ -63,9 +64,10 @@ export default function History() {
 
   const titleOf = (d: Download) => {
     const { group, name } = downloadLabel(d, meta)
-    return group?.title || name
+    return group?.title || plainName(name)
   }
   const sum = weekSummary(downloads, now)
+  const any = downloads.some((d) => histKind(d))
   const days = groupByDay(filterHistory(downloads, filter, query, titleOf), now)
   const hm = (ms: number) => new Date(ms).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
   const dayName = (day: number, ago: number) =>
@@ -82,24 +84,26 @@ export default function History() {
   return (
     <div className="flex flex-col">
       <PageHeader className="mb-4" title={t('history.title')} />
-      <div className="hs-sum">
-        <div>
-          <b>{sum.episodes}</b>
-          <span>{t('history.weekEpisodes')}</span>
+      {any && (
+        <div className="hs-sum">
+          <div>
+            <b>{sum.episodes}</b>
+            <span>{t('history.weekEpisodes')}</span>
+          </div>
+          <div>
+            <b>{fmtBytes(sum.bytes)}</b>
+            <span>{t('history.weekLoaded')}</span>
+          </div>
+          <div>
+            <b>{sum.upgrades}</b>
+            <span>{t('history.upgrades')}</span>
+          </div>
+          <div>
+            <b>{sum.failed}</b>
+            <span>{t('history.failed')}</span>
+          </div>
         </div>
-        <div>
-          <b>{fmtBytes(sum.bytes)}</b>
-          <span>{t('history.weekLoaded')}</span>
-        </div>
-        <div>
-          <b>{sum.upgrades}</b>
-          <span>{t('history.upgrades')}</span>
-        </div>
-        <div>
-          <b>{sum.failed}</b>
-          <span>{t('history.failed')}</span>
-        </div>
-      </div>
+      )}
       <div className="hs-tools">
         <Segmented
           aria-label={t('history.filter')}
@@ -121,7 +125,9 @@ export default function History() {
         {isLoading &&
           [0, 1, 2, 3].map((i) => <div key={i} aria-hidden className="td-sk-row" style={{ height: '3.75rem' }} />)}
         <LoadError failed={!isLoading && failed} onRetry={async () => (await dlq.refetch()).isError} />
-        {!isLoading && !failed && days.length === 0 && <p className="td-empty">{t('history.none')}</p>}
+        {!isLoading && !failed && days.length === 0 && (
+          <p className="td-empty">{!any ? t('history.empty') : t('history.none')}</p>
+        )}
         {days.map((day) => (
           <section key={day.day} aria-labelledby={`hs-${day.day}`}>
             <h2 id={`hs-${day.day}`} className="hs-day">
@@ -131,15 +137,16 @@ export default function History() {
               {day.items.map((d) => {
                 const kind = histKind(d)!
                 const { group, item, name, ep } = downloadLabel(d, meta)
-                const title = group?.title || name
+                const title = group?.title || plainName(name)
                 const watch = group?.watchId ? watches.find((w) => w.id === group.watchId) : undefined
-                const reason =
-                  kind === 'up' ? t('history.reasonUp') : kind === 'fail' ? d.error || t('today.needFailedSub') : ''
+                const reason = kind === 'up' ? t('history.reasonUp') : kind === 'fail' ? failureText(t, d) : ''
                 const file = d.localPath.split('/').pop() || name
                 const facts: [string, string | null, boolean?][] =
                   kind === 'fail'
                     ? [
-                        [t('history.reason'), d.error || t('today.needFailedSub')],
+                        [t('history.reason'), failureText(t, d)],
+                        // the backend's own words, where the reading above shortens them
+                        [t('history.raw'), d.error && d.error !== failureText(t, d) ? d.error : null, true],
                         [t('history.server'), group?.serverName || null],
                       ]
                     : [
@@ -163,12 +170,12 @@ export default function History() {
                         <time dateTime={new Date(endedAt(d)).toISOString()}>{hm(endedAt(d))}</time>
                         <CoverImg
                           set={coverSet({ large: group?.cover, extraLarge: group?.coverLarge })}
-                          title={title}
+                          title={coverInitial(title)}
                           sizes="32px"
                         />
                         <span className="t-row-t">
                           <strong>{title}</strong>
-                          <span>{[ep, reason].filter(Boolean).join(' · ') || name}</span>
+                          <span>{[ep, reason].filter(Boolean).join(' · ') || (group?.title ? name : '')}</span>
                         </span>
                         <span className="hs-sz">{kind === 'fail' ? '' : fmtBytes(d.size)}</span>
                         <span className="hs-mk" data-kind={kind} role="img" aria-label={t(`history.mark.${kind}`)}>

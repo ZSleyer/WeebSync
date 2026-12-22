@@ -16,8 +16,7 @@ export const NEEDS_MAX = 5
  * row each with its reason and one action. A swipe to the right runs the
  * action, to the left hides the row (a failed download is removed instead);
  * the same is a button for mouse and keyboard. Either leaves at once and can
- * be taken back from the toast. The heading's link and "+N more" lead to the
- * page with all of them.
+ * be taken back from the toast. "+N more" leads to the page with all of them.
  */
 export function Needs({
   downloads,
@@ -45,25 +44,21 @@ export function Needs({
   onRetry?: () => Promise<boolean>
 }) {
   const { t } = useTranslation()
-  const { shown, row, dialog } = useNeedList({ downloads, meta, watches, detected, plexToken, mediaChoose })
+  const { shown, row, dialog, hiddenCount } = useNeedList({
+    downloads,
+    meta,
+    watches,
+    detected,
+    plexToken,
+    mediaChoose,
+  })
   const body = useRef<HTMLDivElement>(null)
   useRiseOnData(body, !loading)
   const rows = shown.slice(0, NEEDS_MAX)
   const fold = useFold('needs')
   return (
     <section aria-labelledby="td-needs-h">
-      <SectionHeading
-        id="td-needs-h"
-        title={t('today.needs')}
-        action={
-          !loading && (
-            <Link to={moreLink()} className="t-link td-count">
-              {t('needs.all', { count: shown.length })}
-            </Link>
-          )
-        }
-        fold={fold}
-      />
+      <SectionHeading id="td-needs-h" title={t('today.needs')} fold={fold} />
       <div ref={body} id={fold.controls} hidden={!fold.open}>
         <LoadError
           failed={!!failed && !loading && rows.length === 0}
@@ -75,6 +70,15 @@ export function Needs({
             : rows.map((n, i) => row(n, i))}
           {!loading && rows.length === 0 && !failed && <li className="td-empty">{t('today.nothingOpen')}</li>}
         </ul>
+        {/* hidden rows are not gone: this is where they come back from */}
+        {!loading && hiddenCount > 0 && (
+          <p className="td-more flex flex-wrap items-center gap-x-3 text-sm text-fg-3">
+            {t('needs.hiddenCount', { count: hiddenCount })}
+            <Link to="/needs" className="t-link">
+              {t('needs.restore')}
+            </Link>
+          </p>
+        )}
         {shown.length > rows.length && (
           <Link to={moreLink()} className="t-link td-more">
             {t('dash.attentionMore', { count: shown.length - rows.length })}

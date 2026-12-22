@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Lightbulb, X } from 'lucide-react'
-import { Button, IconButton, Panel, useMediaQuery } from 'fluid-lycoris'
+import { Button, Help, IconButton, Panel, useMediaQuery } from 'fluid-lycoris'
 import { api, type Tips as TipsState } from '../api'
 import { WIDE_MQ } from './PageActions'
 
@@ -139,7 +139,7 @@ export default function Tips() {
     changed()
   }
 
-  const body = installPrompt
+  const steps = installPrompt
     ? t('tips.installPrompt')
     : {
         ios: t('tips.installIos'),
@@ -151,7 +151,10 @@ export default function Tips() {
     <Panel as="aside" aria-label={t('tips.label')} className="mb-4 flex items-start gap-3 p-3 lg:mb-6">
       <Lightbulb aria-hidden size="1.25em" className="mt-0.5 shrink-0 text-accent" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-t-secondary">{body}</p>
+        <p className="t-help-cap text-sm text-t-secondary">
+          {t('tips.installLine')}
+          <Help about={t('tips.installLine')}>{steps}</Help>
+        </p>
         {tip === 'install-pwa' && installPrompt && (
           <Button size="sm" variant="primary" className="mt-2" onClick={install}>
             <Download aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />

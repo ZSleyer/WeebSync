@@ -19,7 +19,6 @@ import { useAuth } from '../hooks'
 import { LoadError } from './today/LoadError'
 import { Agenda } from './today/Agenda'
 import { HeroBanner } from './today/HeroBanner'
-import { buildNeeds, hiddenNeeds } from './today/needs'
 import { Needs } from './today/Needs'
 import { useNeedsData } from './today/useNeedsData'
 import { NewShelf } from './today/NewShelf'
@@ -35,17 +34,14 @@ import './today/today.css'
  */
 export default function Dashboard() {
   const { t, i18n } = useTranslation()
+  const data = useNeedsData()
   const { now, downloads, isLoading, meta, watches, watchesLoading, detected, plexToken, mediaChoose, failed, retry } =
-    useNeedsData()
+    data
 
   const work = useWorkNote()
   // the caption's line: what loads, what needs a hand, when the next one
   // airs, and which background job runs or waits
   const loadingCount = downloads.filter((d) => d.status === 'running' || d.status === 'queued').length
-  const hidden = hiddenNeeds()
-  const needCount = buildNeeds(t, { downloads, meta, watches, detected, now, plexToken, mediaChoose }).filter(
-    (n) => !hidden.has(n.print),
-  ).length
   const next = upcomingAirings(watches, now, 7).find((a) => a.at * 1000 > now)
   const nextAt = next
     ? new Date(next.at * 1000).toLocaleString(i18n.language, {
@@ -56,7 +52,6 @@ export default function Dashboard() {
     : ''
   const status = [
     loadingCount > 0 ? t('today.loadingCount', { count: loadingCount }) : failed ? null : t('today.quiet'),
-    needCount > 0 ? t('today.needCount', { count: needCount }) : null,
     nextAt ? t('today.nextAt', { time: nextAt }) : null,
     work,
   ].filter(Boolean)
@@ -102,7 +97,7 @@ export default function Dashboard() {
 /**
  * "Übertragung": what runs right now, a row each with the wave;
  * the rest of the queue is in the transfers panel behind "Details", the
- * finished downloads there behind "History".
+ * finished downloads there behind "Finished".
  */
 function Transfers({
   downloads,
@@ -123,6 +118,8 @@ function Transfers({
   useRiseOnData(body, !loading)
   const fold = useFold('transfers')
   const running = downloads.filter((d) => d.status === 'running')
+  // nothing runs but something waits (all paused, a retry backoff): not "nothing"
+  const waiting = downloads.filter((d) => d.status === 'queued' || d.status === 'paused').length
   const pct = (d: Download) => (d.size > 0 ? Math.min(100, (d.transferred / d.size) * 100) : 0)
   return (
     <section aria-labelledby="td-dl-h">
@@ -147,7 +144,13 @@ function Transfers({
           {loading && <li aria-hidden className="td-sk-row" />}
           {!loading && running.length === 0 && !failed && (
             <li className="td-empty">
-              <Trans i18nKey="dash.idle" components={{ go: <Link to="/files" className="t-link" /> }} />
+              {waiting > 0 ? (
+                <button type="button" className="t-link" aria-haspopup="dialog" onClick={() => transfers.open()}>
+                  {t('dash.waiting', { count: waiting })}
+                </button>
+              ) : (
+                <Trans i18nKey="dash.idle" components={{ go: <Link to="/files" className="t-link" /> }} />
+              )}
             </li>
           )}
           {running.map((d) => {

@@ -111,7 +111,7 @@ describe('the "new here" menu', () => {
     expect(ev.defaultPrevented).toBe(true)
     const sheet = menu()
     expect(within(sheet).getByRole('button', { name: 'dash.openSeries' })).toBeInTheDocument()
-    expect(within(sheet).getByRole('button', { name: 'dash.removeSelected' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'dash.removeFromHistory' })).toBeInTheDocument()
     expect(open).not.toHaveBeenCalled()
   })
 
@@ -124,7 +124,7 @@ describe('the "new here" menu', () => {
     fireEvent.pointerUp(tile)
     fireEvent.click(tile)
     vi.useFakeTimers({ toFake: ['Date'] })
-    expect(within(menu()).getByRole('button', { name: 'dash.removeSelected' })).toBeInTheDocument()
+    expect(within(menu()).getByRole('button', { name: 'dash.removeFromHistory' })).toBeInTheDocument()
     expect(open).not.toHaveBeenCalled()
   })
 
@@ -139,16 +139,33 @@ describe('the "new here" menu', () => {
     expect(tile).toHaveFocus()
   })
 
-  it('removes the download the way the queue does, and the tile leaves the shelf', async () => {
+  // the toast holds the delete back until it runs out; leaving the page flushes it
+  const commitNow = () => act(() => void dispatchEvent(new Event('pagehide')))
+
+  it('hides the tile at once and deletes only when the toast commits', async () => {
     const { d, list } = mount()
     const del = vi.spyOn(api, 'del').mockImplementation(() => {
       list.length = 0
       return Promise.resolve(undefined as never)
     })
     fireEvent.contextMenu(await screen.findByRole('button', { name: /Frieren/ }))
-    fireEvent.click(within(menu()).getByRole('button', { name: 'dash.removeSelected' }))
-    await waitFor(() => expect(del).toHaveBeenCalledWith(`/api/downloads/${d.id}`))
+    fireEvent.click(within(menu()).getByRole('button', { name: 'dash.removeFromHistory' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /Frieren/ })).toBeNull())
+    expect(screen.getByText('dash.removedFromHistory')).toBeInTheDocument()
+    expect(del).not.toHaveBeenCalled()
+    commitNow()
+    await waitFor(() => expect(del).toHaveBeenCalledWith(`/api/downloads/${d.id}`))
+  })
+
+  it('brings the tile back on undo without telling the server', async () => {
+    mount()
+    const del = vi.spyOn(api, 'del').mockResolvedValue(undefined as never)
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /Frieren/ }))
+    fireEvent.click(within(menu()).getByRole('button', { name: 'dash.removeFromHistory' }))
+    fireEvent.click(await screen.findByText('common.undo'))
+    expect(await screen.findByRole('button', { name: /Frieren/ })).toBeInTheDocument()
+    commitNow()
+    expect(del).not.toHaveBeenCalled()
   })
 
   it('moves the focus on to the next tile once a removed one leaves the shelf', async () => {
@@ -164,7 +181,7 @@ describe('the "new here" menu', () => {
     })
     render(wrap(<Page list={list} meta={meta} />))
     fireEvent.contextMenu(await screen.findByRole('button', { name: /Frieren/ }))
-    fireEvent.click(within(menu()).getByRole('button', { name: 'dash.removeSelected' }))
+    fireEvent.click(within(menu()).getByRole('button', { name: 'dash.removeFromHistory' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /Frieren/ })).toBeNull())
     expect(screen.getByRole('button', { name: /Dandadan/ })).toHaveFocus()
   })
@@ -173,11 +190,13 @@ describe('the "new here" menu', () => {
     mount()
     const del = vi.spyOn(api, 'del').mockRejectedValue(new Error('nope'))
     fireEvent.contextMenu(await screen.findByRole('button', { name: /Frieren/ }))
-    fireEvent.click(within(menu()).getByRole('button', { name: 'dash.removeSelected' }))
+    fireEvent.click(within(menu()).getByRole('button', { name: 'dash.removeFromHistory' }))
+    await screen.findByText('dash.removedFromHistory')
+    commitNow()
     await waitFor(() => expect(del).toHaveBeenCalledTimes(1))
     const alert = await screen.findByText(/common\.actionFailed.*nope/)
     expect(alert.closest('[role=alert]')).not.toBeNull()
-    expect(screen.getByRole('button', { name: /Frieren/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Frieren/ })).toBeInTheDocument()
   })
 
   it('still opens the series on a plain click', async () => {

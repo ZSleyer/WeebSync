@@ -206,7 +206,7 @@ export function buildNeeds(
 }
 
 /** What a failed download says about itself, in words: the classified cause, else the backend's text made readable. */
-function failureText(t: T, d: Download): string {
+export function failureText(t: T, d: Download): string {
   if (d.errorCode === 'auth_failed') return t('today.needAuth')
   if (isFsErrorCode(d.errorCode)) return t(`fsError.${d.errorCode}.what`, { path: dirOf(d) })
   return d.error ? netErrorText(d.error) : t('today.needFailedSub')
@@ -265,7 +265,7 @@ export function scopeKindLabel(t: T, kind: string): string {
   return keys[kind] ? t(keys[kind]) : kind
 }
 
-const HIDDEN_KEY = 'weebsync.today.hidden'
+export const HIDDEN_KEY = 'weebsync.today.hidden'
 
 /** The rows the user swiped away on this browser, by fingerprint. */
 export function hiddenNeeds(): Set<string> {
