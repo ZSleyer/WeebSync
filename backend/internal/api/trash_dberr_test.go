@@ -13,7 +13,7 @@ func TestTrashReadFailureIsAnError(t *testing.T) {
 	mux, s, admin := setupAiTest(t, nil)
 	dir := filepath.Join(s.DownloadRoot, "Show")
 	writeFiles(t, dir, map[string]int64{"Show - S01E01.mkv": 10})
-	if err := s.trashPath(filepath.Join(dir, "Show - S01E01.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
+	if _, err := s.trashPath(filepath.Join(dir, "Show - S01E01.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
 		t.Fatal(err)
 	}
 	trashed := filepath.Join(dir, trashDir, "Show - S01E01.mkv")

@@ -19,7 +19,7 @@ func TestTrashSidecarsBelongToTheirOwnEpisode(t *testing.T) {
 		"Show - 10.mkv": 10, "Show - 10.ass": 1,
 		"Show - 1.5.mkv": 10, "Show - 1.5.ass": 1,
 	})
-	if err := s.trashPath(filepath.Join(dir, "Show - 1.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
+	if _, err := s.trashPath(filepath.Join(dir, "Show - 1.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
 		t.Fatal(err)
 	}
 	left := names(t, dir)
@@ -33,7 +33,7 @@ func TestTrashSidecarsBelongToTheirOwnEpisode(t *testing.T) {
 	}
 
 	// episode 1.5 follows into the same trash folder: the groups stay apart
-	if err := s.trashPath(filepath.Join(dir, "Show - 1.5.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
+	if _, err := s.trashPath(filepath.Join(dir, "Show - 1.5.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
 		t.Fatal(err)
 	}
 	td := filepath.Join(dir, trashDir)

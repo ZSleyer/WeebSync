@@ -240,6 +240,7 @@ export type RecommendedMedia = Schemas['api.recommendedMedia']
 /** Which provider record a suggestion's `media` is: anime is AniList, the rest TMDB. */
 /** One item waiting in a trash folder: a video with its sidecars, or a folder. */
 export type TrashEntry = Schemas['api.TrashEntry']
+export type DuplicateTrashResponse = Schemas['api.DuplicateTrashResponse']
 
 export const suggestionSource = (s: { category: string; isMovie?: boolean }) =>
   s.category.startsWith('anime') ? 'anilist' : s.isMovie || s.category === 'movie' ? 'tmdb:movie' : 'tmdb:tv'

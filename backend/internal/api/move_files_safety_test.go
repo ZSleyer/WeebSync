@@ -55,7 +55,7 @@ func watchLocal(t *testing.T, s *Server, id int64) string {
 func TestWatchMoveLeavesTheTrashFolder(t *testing.T) {
 	s, mux, cookie, root := moveTestServer(t)
 	writeFiles(t, filepath.Join(root, "old"), map[string]int64{"Show - E01.mkv": 1, "Show - E02.mkv": 1})
-	if err := s.trashPath(filepath.Join(root, "old", "Show - E02.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
+	if _, err := s.trashPath(filepath.Join(root, "old", "Show - E02.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.DB.Exec(`INSERT INTO watches (user_id, server_id, remote_path, local_path) VALUES (1, 1, '/x/Show', 'old')`); err != nil {

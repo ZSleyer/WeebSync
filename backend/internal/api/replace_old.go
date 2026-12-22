@@ -110,7 +110,7 @@ func (s *Server) replaceOldCopy(d *transfer.Download) {
 		return
 	}
 	for _, name := range old {
-		s.trashFile(local, name, entries, trashWhy{Reason: "upgrade", By: newBase})
+		_, _ = s.trashFile(local, name, entries, trashWhy{Reason: "upgrade", By: newBase}) // failures are logged inside
 	}
 }
 
@@ -144,12 +144,14 @@ type trashWhy struct {
 }
 
 // trashFile moves one video and its sidecars (same stem, non-video extension)
-// into dir/.weebsync-trash and records them for the sweep.
-func (s *Server) trashFile(local *transfer.LocalPath, name string, entries []fs.DirEntry, why trashWhy) error {
+// into dir/.weebsync-trash and records them for the sweep, each with the name
+// it had, so restore can undo a " (2)" the trash gave it. Returns the absolute
+// trash path the video itself now has.
+func (s *Server) trashFile(local *transfer.LocalPath, name string, entries []fs.DirEntry, why trashWhy) (string, error) {
 	td := filepath.Join(local.Name, trashDir)
 	if err := local.Root.MkdirAll(td, 0o755); err != nil {
 		slog.Warn("trash folder not created", "dir", logSafe(local.Abs), "err", err)
-		return err
+		return "", err
 	}
 	// Plex honours this; the walkers here skip the folder by name
 	if _, err := local.Root.Stat(filepath.Join(td, ".plexignore")); err != nil {
@@ -184,57 +186,64 @@ func (s *Server) trashFile(local *transfer.LocalPath, name string, entries []fs.
 		return out
 	})
 	now := time.Now().Unix()
+	moved := ""
 	for _, n := range group {
 		dst := filepath.Join(td, bare+suffix+n[len(bare):])
 		if err := local.Root.Rename(filepath.Join(local.Name, n), dst); err != nil {
 			slog.Warn("old copy not moved", "file", logSafe(n), "err", err)
 			if n == name {
-				return err
+				return "", err
 			}
 			continue
 		}
 		absDst := filepath.Join(local.Root.Name(), dst)
-		if _, err := s.DB.Exec(`INSERT OR REPLACE INTO trash_files (path, trashed_at, reason, replaced_by) VALUES (?, ?, ?, ?)`,
-			absDst, now, why.Reason, why.By); err != nil {
+		if n == name {
+			moved = absDst
+		}
+		if _, err := s.DB.Exec(`INSERT OR REPLACE INTO trash_files (path, trashed_at, reason, replaced_by, orig_name) VALUES (?, ?, ?, ?, ?)`,
+			absDst, now, why.Reason, why.By, n); err != nil {
 			// the copy is already moved; without its row the trash page cannot list it
 			slog.Warn("trashed copy not recorded", "file", logSafe(absDst), "err", err)
 		}
 		slog.Info("old copy moved to trash", "file", logSafe(n), "dir", logSafe(local.Abs))
 	}
-	return nil
+	if moved == "" {
+		return "", fs.ErrNotExist
+	}
+	return moved, nil
 }
 
 // trashPath moves a file (with its sidecars) or a whole folder into the trash
 // folder beside it. Used by the duplicates view; the upgrade hook goes through
-// trashFile directly.
-func (s *Server) trashPath(abs string, why trashWhy) error {
+// trashFile directly. Returns the absolute path the copy has in the trash.
+func (s *Server) trashPath(abs string, why trashWhy) (string, error) {
 	local, err := s.openLocal(abs)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer local.Close()
 	fi, err := local.Root.Stat(local.Name)
 	if err != nil {
-		return err
+		return "", err
 	}
 	dir, name := filepath.Split(local.Name)
 	dir = filepath.Clean(dir)
 	if !fi.IsDir() {
 		f, err := local.Root.Open(dir)
 		if err != nil {
-			return err
+			return "", err
 		}
 		defer f.Close()
 		entries, err := f.ReadDir(-1)
 		if err != nil {
-			return err
+			return "", err
 		}
 		local.Name, local.Abs = dir, filepath.Dir(local.Abs)
 		return s.trashFile(local, name, entries, why)
 	}
 	td := filepath.Join(dir, trashDir)
 	if err := local.Root.MkdirAll(td, 0o755); err != nil {
-		return err
+		return "", err
 	}
 	if _, err := local.Root.Stat(filepath.Join(td, ".plexignore")); err != nil {
 		local.Root.WriteFile(filepath.Join(td, ".plexignore"), []byte("*\n"), 0o644)
@@ -243,15 +252,15 @@ func (s *Server) trashPath(abs string, why trashWhy) error {
 	suffix := freeTrashSuffix(local, td, func(sfx string) []string { return []string{name + sfx} })
 	dst := filepath.Join(td, name+suffix)
 	if err := local.Root.Rename(local.Name, dst); err != nil {
-		return err
+		return "", err
 	}
 	absDst := filepath.Join(local.Root.Name(), dst)
-	if _, err := s.DB.Exec(`INSERT OR REPLACE INTO trash_files (path, trashed_at, reason, replaced_by) VALUES (?, ?, ?, ?)`,
-		absDst, time.Now().Unix(), why.Reason, why.By); err != nil {
+	if _, err := s.DB.Exec(`INSERT OR REPLACE INTO trash_files (path, trashed_at, reason, replaced_by, orig_name) VALUES (?, ?, ?, ?, ?)`,
+		absDst, time.Now().Unix(), why.Reason, why.By, name); err != nil {
 		slog.Warn("trashed folder not recorded", "dir", logSafe(absDst), "err", err)
 	}
 	slog.Info("folder moved to trash", "dir", logSafe(abs))
-	return nil
+	return absDst, nil
 }
 
 // freeTrashSuffix picks the suffix that names a trashed copy without
@@ -280,6 +289,17 @@ func freeTrashSuffix(local *transfer.LocalPath, td string, names func(suffix str
 	}
 	// a thousand copies of one name: the time keeps this one apart
 	return " (" + strconv.FormatInt(time.Now().UnixNano(), 10) + ")"
+}
+
+// origName is the name a trashed copy goes back under: the one recorded when
+// it was trashed, else the name it has on disk. A stored name that is not a
+// plain base name (a separator, "." or "..") is not trusted, since it ends up
+// in a path.
+func origName(onDisk, stored string) string {
+	if stored == "" || stored == "." || stored == ".." || strings.ContainsAny(stored, "/\\\x00") {
+		return onDisk
+	}
+	return stored
 }
 
 // emptyTrash deletes the displaced copies whose grace period is over.

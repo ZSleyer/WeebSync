@@ -244,7 +244,7 @@ func (s *Server) replacedCopy(local, finished string) string {
 		se, _ = strconv.Atoi(m[1])
 		ep, _ = strconv.Atoi(m[2])
 	}
-	rows, err := s.DB.Query(`SELECT path, trashed_at FROM trash_files
+	rows, err := s.DB.Query(`SELECT path, trashed_at, orig_name FROM trash_files
 		WHERE substr(path, 1, ?) = ? AND trashed_at BETWEEN ? AND ?`,
 		utf8.RuneCountInString(prefix), prefix, at.Add(-replacedWindow).Unix(), at.Add(replacedWindow).Unix())
 	if err != nil {
@@ -253,15 +253,17 @@ func (s *Server) replacedCopy(local, finished string) string {
 	defer rows.Close()
 	best, bestGap := "", int64(-1)
 	for rows.Next() {
-		var p string
+		var p, stored string
 		var trashed int64
-		if rows.Scan(&p, &trashed) != nil {
+		if rows.Scan(&p, &trashed, &stored) != nil {
 			continue
 		}
 		name := p[len(prefix):]
 		if strings.ContainsRune(name, filepath.Separator) || !videoExt[strings.ToLower(filepath.Ext(name))] {
 			continue
 		}
+		// the name the copy had, not the " (2)" the trash may have given it
+		name = origName(name, stored)
 		if ep > 0 && !sameEpisode(name, se, ep) {
 			continue
 		}

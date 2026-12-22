@@ -8,9 +8,10 @@ import { WIDE_MQ } from '../components/PageActions'
 import { useToast, useFailToast } from '../components/toast'
 import {
   api,
+  ApiError,
   type SuggestionItem,
   type SuggestionsResponse,
-  type TrashEntry,
+  type DuplicateTrashResponse,
   type UpgradeSuggestion,
   type UpgradeVariant,
   type UpgradeDims,
@@ -921,30 +922,29 @@ export function DuplicatesSection() {
 
   // one copy (a folder, or one file of a doubled episode) goes to the trash
   // folder beside it. The trash keeps it, so no question first: the undo
-  // takes it back out, found by the folder it came from and its name.
+  // takes it back out by the trash path the server answered with (a copy of
+  // the same name may already wait there under a suffix).
   const trash = async (path: string) => {
     const name = path.split('/').findLast(Boolean) ?? path
-    const dir = path.slice(0, path.lastIndexOf('/'))
     const refresh = () => {
       qc.invalidateQueries({ queryKey: ['suggestions'] })
       qc.invalidateQueries({ queryKey: ['trash'] })
     }
     try {
-      await api.post('/api/suggestions/duplicates/trash', { path })
+      const { trashPath } = await api.post<DuplicateTrashResponse>('/api/suggestions/duplicates/trash', { path })
       refresh()
       toast({
         message: t('suggestions.dupTrashed', { name }),
         undo: () =>
           void (async () => {
-            const found = (await api.get<TrashEntry[]>('/api/trash'))
-              .filter((e) => e.name === name && e.dir.replace(/\/$/, '') === dir)
-              .sort((a, b) => b.trashedAt - a.trashedAt)[0]
-            if (!found) {
+            try {
+              await api.post('/api/trash/restore', { path: trashPath })
+            } catch (e) {
+              if (!(e instanceof ApiError && e.status === 404)) throw e
               // gone from the trash (emptied, or restored elsewhere): say so
               toast({ message: t('suggestions.dupRestoreFailed', { name }), error: true })
               return
             }
-            await api.post('/api/trash/restore', { path: found.path })
             refresh()
           })().catch(fail),
       })

@@ -7,6 +7,13 @@ import (
 	"github.com/ch4d1/weebsync/internal/auth"
 )
 
+// DuplicateTrashResponse says where the copy went: TrashPath is the handle
+// POST /api/trash/restore takes to undo it.
+type DuplicateTrashResponse struct {
+	Status    string `json:"status" example:"ok"`
+	TrashPath string `json:"trashPath"` // the copy's path inside its .weebsync-trash folder
+}
+
 // DuplicateTrashRequest is the body of handleDuplicateTrash.
 type DuplicateTrashRequest struct {
 	Path string `json:"path"` // local folder or file from a duplicate card
@@ -22,7 +29,7 @@ type DuplicateTrashRequest struct {
 //	@Accept			json
 //	@Produce		json
 //	@Param			body	body		DuplicateTrashRequest	true	"Local path"
-//	@Success		200		{object}	OkResponse
+//	@Success		200		{object}	DuplicateTrashResponse
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		403		{object}	ErrorResponse
 //	@Failure		404		{object}	ErrorResponse
@@ -44,7 +51,8 @@ func (s *Server) handleDuplicateTrash(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "cannot trash a root")
 		return
 	}
-	if err := s.trashPath(abs, trashWhy{Reason: "duplicate"}); err != nil {
+	trashPath, err := s.trashPath(abs, trashWhy{Reason: "duplicate"})
+	if err != nil {
 		writeErr(w, http.StatusNotFound, "not moved: "+logSafe(err.Error()))
 		return
 	}
@@ -57,5 +65,5 @@ func (s *Server) handleDuplicateTrash(w http.ResponseWriter, r *http.Request) {
 	// every user's suggestions counted that copy
 	s.staleSuggestions()
 	s.rebuildSuggestions(u.ID)
-	writeJSON(w, http.StatusOK, OkResponse{Status: "ok"})
+	writeJSON(w, http.StatusOK, DuplicateTrashResponse{Status: "ok", TrashPath: trashPath})
 }

@@ -24,12 +24,12 @@ func TestTrashKeepsACopyOfTheSameName(t *testing.T) {
 	}
 	put("Show - S01E01.mkv", "720p")
 	put("Show - S01E01.en.srt", "subs 720p")
-	if err := s.trashPath(filepath.Join(dir, "Show - S01E01.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
+	if _, err := s.trashPath(filepath.Join(dir, "Show - S01E01.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
 		t.Fatal(err)
 	}
 	put("Show - S01E01.mkv", "1080p")
 	put("Show - S01E01.en.srt", "subs 1080p")
-	if err := s.trashPath(filepath.Join(dir, "Show - S01E01.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
+	if _, err := s.trashPath(filepath.Join(dir, "Show - S01E01.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
 		t.Fatal(err)
 	}
 	td := filepath.Join(dir, trashDir)
@@ -72,7 +72,7 @@ func TestTrashKeepsACopyOfTheSameName(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(season, "ep.mkv"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.trashPath(season, trashWhy{Reason: "duplicate"}); err != nil {
+		if _, err := s.trashPath(season, trashWhy{Reason: "duplicate"}); err != nil {
 			t.Fatalf("trash folder %s: %v", body, err)
 		}
 	}

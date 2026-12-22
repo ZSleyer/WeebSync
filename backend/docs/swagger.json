@@ -1235,6 +1235,23 @@
                 ],
                 "type": "object"
             },
+            "api.DuplicateTrashResponse": {
+                "properties": {
+                    "status": {
+                        "example": "ok",
+                        "type": "string"
+                    },
+                    "trashPath": {
+                        "description": "the copy's path inside its .weebsync-trash folder",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "status",
+                    "trashPath"
+                ],
+                "type": "object"
+            },
             "api.EmailPrefsResponse": {
                 "properties": {
                     "available": {
@@ -2973,7 +2990,7 @@
                         "type": "boolean"
                     },
                     "name": {
-                        "description": "its file or folder name",
+                        "description": "the name it had, and gets back on restore",
                         "type": "string"
                     },
                     "path": {
@@ -9962,6 +9979,14 @@
                         "required": true,
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "only rows matched by this source (exact, e.g. anilist); absent = every source",
+                        "in": "query",
+                        "name": "source",
+                        "schema": {
+                            "type": "string"
                         }
                     },
                     {
@@ -21793,7 +21818,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/api.OkResponse"
+                                    "$ref": "#/components/schemas/api.DuplicateTrashResponse"
                                 }
                             }
                         },

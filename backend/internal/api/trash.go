@@ -13,7 +13,7 @@ import (
 // sidecars, or a whole folder. Path is the handle for restore and delete.
 type TrashEntry struct {
 	Path      string `json:"path"`      // the video or folder inside .weebsync-trash
-	Name      string `json:"name"`      // its file or folder name
+	Name      string `json:"name"`      // the name it had, and gets back on restore
 	Dir       string `json:"dir"`       // the folder it came from, and returns to
 	IsDir     bool   `json:"isDir"`     // a whole folder copy
 	Size      int64  `json:"size"`      // bytes, sidecars and folder contents included
@@ -32,6 +32,7 @@ type trashRow struct {
 	at     int64
 	reason string
 	by     string
+	name   string // what restore names it: the recorded original, else the name on disk
 }
 
 // TrashRequest names one trash entry by its path. Delete takes Paths instead
@@ -48,17 +49,18 @@ type TrashRequest struct {
 // mis-group sidecars.
 func (s *Server) trashRows() (paths []string, at map[string]trashRow, err error) {
 	at = map[string]trashRow{}
-	rows, err := s.DB.Query(`SELECT path, trashed_at, reason, replaced_by FROM trash_files ORDER BY trashed_at DESC, path`)
+	rows, err := s.DB.Query(`SELECT path, trashed_at, reason, replaced_by, orig_name FROM trash_files ORDER BY trashed_at DESC, path`)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var p string
+		var p, stored string
 		var r trashRow
-		if err := rows.Scan(&p, &r.at, &r.reason, &r.by); err != nil {
+		if err := rows.Scan(&p, &r.at, &r.reason, &r.by, &stored); err != nil {
 			return nil, nil, err
 		}
+		r.name = origName(filepath.Base(p), stored)
 		paths = append(paths, p)
 		at[p] = r
 	}
@@ -187,7 +189,7 @@ func (s *Server) handleTrashList(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		row := at[p]
-		e := TrashEntry{Path: p, Name: name, Dir: filepath.Dir(dir), IsDir: fi.IsDir(), Size: size, Files: 1,
+		e := TrashEntry{Path: p, Name: row.name, Dir: filepath.Dir(dir), IsDir: fi.IsDir(), Size: size, Files: 1,
 			TrashedAt: row.at, ExpiresAt: row.at + int64(trashTTL.Seconds()), Reason: row.reason, ReplacedBy: row.by}
 		index[p] = len(entries)
 		entries = append(entries, e)
@@ -206,7 +208,9 @@ func sidecarOwner(entries []TrashEntry, index map[string]int, dir, name string) 
 		if e.IsDir || filepath.Dir(p) != dir {
 			continue
 		}
-		stem := strings.TrimSuffix(e.Name, filepath.Ext(e.Name)) + "."
+		// the sidecars sit on disk under the video's on-disk stem
+		disk := filepath.Base(p)
+		stem := strings.TrimSuffix(disk, filepath.Ext(disk)) + "."
 		if strings.HasPrefix(name, stem) && len(stem) > bestLen {
 			best, bestLen = i, len(stem)
 		}
@@ -246,6 +250,11 @@ func (s *Server) handleTrashRestore(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "not in the trash")
 		return
 	}
+	_, rows, err := s.trashRows()
+	if err != nil {
+		dbErrDetail(w, "read the trash", err)
+		return
+	}
 	// look before moving: one blocked file must not leave a half-restored set
 	for _, p := range group {
 		local, ok := s.trashed(p)
@@ -253,10 +262,11 @@ func (s *Server) handleTrashRestore(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusNotFound, "not in the trash")
 			return
 		}
-		_, err := local.Root.Stat(restoreTarget(local.Name))
+		target := restoreTarget(local.Name, rows[p].name)
+		_, err := local.Root.Lstat(target)
 		local.Close()
 		if err == nil {
-			writeErr(w, http.StatusConflict, "something already sits at "+logSafe(filepath.Base(p)))
+			writeErr(w, http.StatusConflict, "something already sits at "+logSafe(filepath.Base(target)))
 			return
 		}
 	}
@@ -265,7 +275,7 @@ func (s *Server) handleTrashRestore(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			continue
 		}
-		if err := local.Root.Rename(local.Name, restoreTarget(local.Name)); err != nil {
+		if err := local.Root.Rename(local.Name, restoreTarget(local.Name, rows[p].name)); err != nil {
 			local.Close()
 			writeErr(w, http.StatusInternalServerError, "not moved: "+logSafe(err.Error()))
 			return
@@ -282,9 +292,10 @@ func (s *Server) handleTrashRestore(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, OkResponse{Status: "ok"})
 }
 
-// restoreTarget is where a trashed path goes back to: the trash folder's parent.
-func restoreTarget(rel string) string {
-	return filepath.Join(filepath.Dir(filepath.Dir(rel)), filepath.Base(rel))
+// restoreTarget is where a trashed path goes back to: the trash folder's
+// parent, under the name the copy had before it was trashed.
+func restoreTarget(rel, name string) string {
+	return filepath.Join(filepath.Dir(filepath.Dir(rel)), name)
 }
 
 // handleTrashDelete removes an entry now, ahead of the sweep, or - with

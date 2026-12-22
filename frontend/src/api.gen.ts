@@ -575,6 +575,13 @@ export interface Schemas {
      */
     path: string
   }
+  'api.DuplicateTrashResponse': {
+    status: string
+    /**
+     * the copy's path inside its .weebsync-trash folder
+     */
+    trashPath: string
+  }
   'api.EmailPrefsResponse': {
     available: string[]
     enabled: string[]
@@ -1261,7 +1268,7 @@ export interface Schemas {
      */
     isDir: boolean
     /**
-     * its file or folder name
+     * the name it had, and gets back on restore
      */
     name: string
     /**

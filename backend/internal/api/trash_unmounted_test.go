@@ -20,7 +20,7 @@ func TestEmptyTrashKeepsRowsOfAnUnmountedDisk(t *testing.T) {
 	show := filepath.Join(media, "Show")
 	writeFiles(t, show, map[string]int64{"Show - S01E01.mkv": 3, "Show - S01E02.mkv": 3})
 	for _, n := range []string{"Show - S01E01.mkv", "Show - S01E02.mkv"} {
-		if err := s.trashPath(filepath.Join(show, n), trashWhy{Reason: "upgrade"}); err != nil {
+		if _, err := s.trashPath(filepath.Join(show, n), trashWhy{Reason: "upgrade"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -83,7 +83,7 @@ func TestEmptyTrashKeepsRowsOfATrashInAnEmptyRoot(t *testing.T) {
 	s := testServer(t, &Server{DB: d, DownloadRoot: t.TempDir(), LocalRoots: []string{media}, Anilist: anilist.New(d)})
 	writeFiles(t, media, map[string]int64{"Movie.mkv": 3, "Other.mkv": 3})
 	for _, n := range []string{"Movie.mkv", "Other.mkv"} {
-		if err := s.trashPath(filepath.Join(media, n), trashWhy{Reason: "duplicate"}); err != nil {
+		if _, err := s.trashPath(filepath.Join(media, n), trashWhy{Reason: "duplicate"}); err != nil {
 			t.Fatal(err)
 		}
 	}

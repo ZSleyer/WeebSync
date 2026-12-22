@@ -16,10 +16,10 @@ func TestTrashEndpoints(t *testing.T) {
 	writeFiles(t, dir, map[string]int64{"Show - S01E01.mkv": 10, "Show - S01E01.en.srt": 2, "Show - S01E02.mkv": 10})
 	old := filepath.Join(root, "Show", "Season 01 (old)")
 	writeFiles(t, old, map[string]int64{"Show - S01E01.mkv": 5})
-	if err := s.trashPath(filepath.Join(dir, "Show - S01E01.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
+	if _, err := s.trashPath(filepath.Join(dir, "Show - S01E01.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.trashPath(old, trashWhy{Reason: "upgrade", By: "Show - S01E01 [1080p].mkv"}); err != nil {
+	if _, err := s.trashPath(old, trashWhy{Reason: "upgrade", By: "Show - S01E01 [1080p].mkv"}); err != nil {
 		t.Fatal(err)
 	}
 	trashedFile := filepath.Join(dir, trashDir, "Show - S01E01.mkv")
@@ -109,7 +109,7 @@ func TestTrashEndpoints(t *testing.T) {
 	}
 
 	// empty everything the page showed: the paths it listed go, and only those
-	if err := s.trashPath(filepath.Join(dir, "Show - S01E02.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
+	if _, err := s.trashPath(filepath.Join(dir, "Show - S01E02.mkv"), trashWhy{Reason: "duplicate"}); err != nil {
 		t.Fatal(err)
 	}
 	seen := list()
@@ -118,7 +118,7 @@ func TestTrashEndpoints(t *testing.T) {
 	}
 	// something lands in the trash after the page listed it
 	writeFiles(t, dir, map[string]int64{"Show - S01E03.mkv": 4})
-	if err := s.trashPath(filepath.Join(dir, "Show - S01E03.mkv"), trashWhy{Reason: "upgrade"}); err != nil {
+	if _, err := s.trashPath(filepath.Join(dir, "Show - S01E03.mkv"), trashWhy{Reason: "upgrade"}); err != nil {
 		t.Fatal(err)
 	}
 	late := filepath.Join(dir, trashDir, "Show - S01E03.mkv")
