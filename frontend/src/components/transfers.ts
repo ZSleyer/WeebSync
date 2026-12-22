@@ -1,11 +1,14 @@
 import { createContext, useContext } from 'react'
 
+/** The two lists in the transfers: what runs or waits, and what finished. */
+export type TransferList = 'active' | 'history'
+
 // The way to the transfers sheet/panel (TransferSheet), on its own so the
 // dashboard can open it without importing the sheet, which imports the
 // dashboard's speed panel.
 export interface Transfers {
-  /** opens the transfers; `from` is what they grow out of (the live pill) */
-  open: (from?: HTMLElement | null) => void
+  /** opens the transfers on `list`, the active ones by default */
+  open: (list?: TransferList) => void
   /** closes the panel again, for an opener that is a toggle */
   close?: () => void
   /** whether the sheet or panel is up, for the opener's aria-expanded */

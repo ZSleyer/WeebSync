@@ -40,11 +40,7 @@ const railCtx: Transfers = { open: () => {}, shown: true }
 // the opener the pill reaches; each test sets its own
 const transfers: Transfers = { open: () => {}, shown: false }
 
-function setup(
-  downloads: Download[],
-  open: (from?: HTMLElement | null) => void = () => {},
-  openSeries?: (t: SeriesTarget) => void,
-) {
+function setup(downloads: Download[], open: Transfers['open'] = () => {}, openSeries?: (t: SeriesTarget) => void) {
   // nothing reaches the network: what a test needs it puts in the cache
   vi.spyOn(api, 'get').mockImplementation(() => new Promise(() => {}))
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -71,7 +67,7 @@ describe('LiveActivity', () => {
     setup([dl(1, 'running', 100, 50, 10)], open)
     const pill = screen.getByRole('button')
     fireEvent.click(pill)
-    expect(open).toHaveBeenCalledWith(pill)
+    expect(open).toHaveBeenCalledWith()
   })
 
   it('closes the open panel when the rail block is pressed again', () => {

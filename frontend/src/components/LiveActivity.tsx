@@ -21,8 +21,8 @@ const SHRINK_PX = 24
  * desktop (shell.css). A ring fills with the bytes of the whole queue, the
  * line says how many and how fast, and rolls when it changes.
  *
- * - running or waiting: a tap opens the transfers (the pill grows into their
- *   sheet, the sidebar's block opens their panel);
+ * - running or waiting: a tap opens the transfers (a sheet
+ *   from the pill, a panel from the sidebar's block);
  * - everything paused: a tap resumes the queue;
  * - the queue ran dry: the ring closes into a check and the line names the
  *   episode that landed last; a tap opens its series. Then it leaves. The
@@ -144,14 +144,14 @@ export function LiveActivity({ variant }: { variant: 'pill' | 'rail' }) {
       aria-expanded={variant === 'rail' && opensTransfers ? transfers.shown : undefined}
       data-small={small || undefined}
       data-state={done ? 'done' : paused ? 'paused' : undefined}
-      onClick={(e) => {
+      onClick={() => {
         if (done) {
           if (series) series()
-          else transfers.open(e.currentTarget)
+          else transfers.open('history')
         } else if (paused) void resume()
         // the rail's block is a toggle (aria-expanded): a second press closes the panel
         else if (variant === 'rail' && transfers.shown && transfers.close) transfers.close()
-        else transfers.open(e.currentTarget)
+        else transfers.open()
       }}
       className={`t-live t-live--${variant}`}
     >

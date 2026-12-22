@@ -101,7 +101,8 @@ export default function Dashboard() {
 
 /**
  * "Übertragung": what runs right now, a row each with the wave;
- * the rest of the queue is in the transfers panel behind "Details".
+ * the rest of the queue is in the transfers panel behind "Details", the
+ * finished downloads there behind "History".
  */
 function Transfers({
   downloads,
@@ -129,9 +130,14 @@ function Transfers({
         id="td-dl-h"
         title={t('dash.transferSection')}
         action={
-          <button type="button" className="t-link" aria-haspopup="dialog" onClick={() => transfers.open()}>
-            {t('today.details')}
-          </button>
+          <span className="flex gap-4">
+            <button type="button" className="t-link" aria-haspopup="dialog" onClick={() => transfers.open('history')}>
+              {t('dash.history')}
+            </button>
+            <button type="button" className="t-link" aria-haspopup="dialog" onClick={() => transfers.open()}>
+              {t('today.details')}
+            </button>
+          </span>
         }
         fold={fold}
       />
