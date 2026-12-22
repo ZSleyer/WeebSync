@@ -29,6 +29,7 @@ const remote: Record<string, Entry[]> = {
 }
 const local: Record<string, Entry[]> = { 'WEB/Show': [entry('/WEB/Show/ep01.mkv', false)] }
 let scoped = false
+const unmatched = [{ entry: entry('/data/Show', true), source: 'anilist' }]
 
 function mount(url: string) {
   vi.spyOn(api, 'get').mockImplementation(async (u: string) => {
@@ -36,7 +37,7 @@ function mount(url: string) {
     if (u === '/api/auth/me') return { id: 1, email: 'chisato@da.jp', isAdmin: true }
     if (u === '/api/servers') return [{ id: 1, name: 'srv' }]
     if (u.includes('/catalog/scope')) return { scope: scoped ? 'anime' : '' }
-    if (u.includes('/catalog')) return { scope: 'anime', items: [] }
+    if (u.includes('/catalog')) return { scope: 'anime', items: p === '' ? unmatched : [] }
     if (u.startsWith('/api/servers/1/browse')) return remote[p] ?? []
     if (u.startsWith('/api/browse/local')) return local[p] ?? []
     return []
@@ -118,5 +119,12 @@ describe('picking in Files', () => {
     mount('/files?server=1&path=data/Show')
     fireEvent.click(await screen.findByRole('button', { name: 'remote.showFiles' }))
     expect(await screen.findByText('ep01.mkv')).toBeInTheDocument()
+  })
+
+  it('opens a folder without a match by its name', async () => {
+    scoped = true
+    const router = mount('/files?server=1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Show' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?server=1&path=data%2FShow'))
   })
 })

@@ -22,7 +22,7 @@ function setup(answer: WatchCheck) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   qc.setQueryData(['downloads'], [dl(7, 'queued'), dl(8, 'queued')])
   const check = vi.fn(async () => answer)
-  const actions = { check } as unknown as ReturnType<typeof useWatchActions>
+  const actions = { check, checking: new Set<number>() } as unknown as ReturnType<typeof useWatchActions>
   render(
     <QueryClientProvider client={qc}>
       <CheckButton watchId={1} act={actions} />
@@ -50,6 +50,23 @@ describe('CheckButton', () => {
   })
 })
 
+describe('CheckButton while the watch is checked elsewhere', () => {
+  it('shows the checking phase and ignores the tap instead of falling back to idle', async () => {
+    const check = vi.fn(async () => undefined)
+    const actions = { check, checking: new Set([1]) } as unknown as ReturnType<typeof useWatchActions>
+    const qc = new QueryClient()
+    render(
+      <QueryClientProvider client={qc}>
+        <CheckButton watchId={1} act={actions} />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByRole('button').textContent).toContain('watch.checking')
+    await act(async () => fireEvent.click(screen.getByRole('button')))
+    expect(check).not.toHaveBeenCalled()
+    expect(screen.getByRole('button').textContent).toContain('watch.checking')
+  })
+})
+
 describe('CheckButton failures and vanishing rows', () => {
   it('does not call failed downloads downloaded', async () => {
     const { qc } = setup({ status: 'checked', queued: [7, 8] })
@@ -65,7 +82,11 @@ describe('CheckButton failures and vanishing rows', () => {
     const check = vi.fn(async () => ({ status: 'checked', queued: [7, 8] }) as WatchCheck)
     render(
       <QueryClientProvider client={qc}>
-        <CheckButton watchId={1} act={{ check } as unknown as ReturnType<typeof useWatchActions>} variant="sync" />
+        <CheckButton
+          watchId={1}
+          act={{ check, checking: new Set<number>() } as unknown as ReturnType<typeof useWatchActions>}
+          variant="sync"
+        />
       </QueryClientProvider>,
     )
     const b = screen.getByRole('button')
@@ -104,7 +125,7 @@ describe('CheckButton as the sync button', () => {
       <QueryClientProvider client={qc}>
         <CheckButton
           watchId={1}
-          act={{ check } as unknown as ReturnType<typeof useWatchActions>}
+          act={{ check, checking: new Set<number>() } as unknown as ReturnType<typeof useWatchActions>}
           variant="sync"
           label="2 laden"
         />

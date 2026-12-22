@@ -18,9 +18,16 @@ import { RematchDialog } from './Rematch'
 import { useConfirm } from './confirm'
 import { FileBrowser, LocalPicker } from './FileBrowser'
 import { FsErrorNote, isFsErrorCode } from './FsErrorNote'
-import PathInput from './PathInput'
+import PathInput, { trimSlashes } from './PathInput'
 import PlexShowField, { usePlexShow } from './PlexShowField'
-import RenameOptions, { FromEpisodeField, Hint, ROW_GRID, type RenameProfile, type RenameRule } from './RenameOptions'
+import RenameOptions, {
+  DEFAULT_TEMPLATE,
+  FromEpisodeField,
+  Hint,
+  ROW_GRID,
+  type RenameProfile,
+  type RenameRule,
+} from './RenameOptions'
 import RenamePreview from './RenamePreview'
 import { useRenamePreview } from './useRenamePreview'
 import PickerBack from './PickerBack'
@@ -81,6 +88,19 @@ export interface WatchFormProps {
   onDelete?: () => void
   info?: string[] // context lines under the header (e.g. chosen upgrade source vs local quality)
 }
+
+// What a tapped suggestion leaves in the field ("Anime/", or a path without
+// its leading slash) is not what the match is stored under: a remote path is
+// saved with one leading and no trailing slash, the root staying "/". A
+// server whose root folder is relative lists relative paths: those stay so.
+const cleanRemote = (p: string, before: string) => {
+  const t = p.trim()
+  if (t === '') return ''
+  const bare = trimSlashes(t).replace(/^\/+/, '')
+  return before && !before.startsWith('/') && !t.startsWith('/') ? bare : '/' + bare
+}
+// a local path keeps its spelling, minus the slash a tapped suggestion adds
+const cleanLocal = (p: string) => trimSlashes(p.trim()) || p.trim()
 
 // WatchDialog collects the paths and rename rule of a watch (create from
 // Browser, edit from the Watches page). Anatomy: fixed header, scrollable
@@ -161,16 +181,21 @@ export function WatchForm({
   // knows the mark and the library the folder answers to
   const qc = useQueryClient()
   const [matching, setMatching] = useState(false)
+  // the id the match was just changed to (0: removed); the form opened with
+  // the old one, so the line under "change match" follows this instead
+  const [picked, setPicked] = useState<number | null>(null)
   const { data: explained, isError: unexplained } = useQuery({
     queryKey: ['catalog-explain', serverId, initial.remotePath],
     queryFn: () =>
       api.get<CatalogExplain>(
         `/api/servers/${serverId}/catalog/explain?folder=${encodeURIComponent(initial.remotePath)}`,
       ),
-    enabled: matching,
+    enabled: matching || picked !== null,
     staleTime: 60_000,
     retry: false,
   })
+  const matchId = picked ?? initial.mediaId
+  const matchSource = (picked !== null && explained?.source) || initial.mediaSource
   const seriesTitle = f.titleOverride || folder?.title || ''
   // undefined while the lookup runs: "no title found" is a claim worth making
   // only once the answer is in, otherwise every open flashes the fallback note
@@ -262,9 +287,15 @@ export function WatchForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true)
     setError('')
     setFsError(null)
+    // a regex rule without its pattern renames nothing, and would be saved as
+    // "off": say so instead of dropping what the switch promised
+    if (renameOn && f.mode === 'regex' && !f.pattern.trim()) {
+      setError(t('watch.patternRequired'))
+      return
+    }
+    setBusy(true)
     try {
       // the title folder is resolved here, once: what the watch stores is the
       // finished path, so a later title change cannot strand it elsewhere.
@@ -272,7 +303,8 @@ export function WatchForm({
       const { subfolderSource: _src, subfolderSeparator: _sep, seasonFolder: _season, ...rest } = f
       const saved: WatchFields = {
         ...rest,
-        localPath: syncRequestPath(subMode, f.localPath, targetDir),
+        remotePath: cleanRemote(f.remotePath, initial.remotePath),
+        localPath: syncRequestPath(subMode, cleanLocal(f.localPath), targetDir),
         subfolder: subMode === 'remote',
         ...(targetMoved && isAdmin ? { moveFiles } : {}),
         // an edit never writes the match: it is the catalogue's, corrected
@@ -281,7 +313,11 @@ export function WatchForm({
         ...(watchId ? { mediaId: 0 } : {}),
       }
       // rename off = keep original names, persist empty rules
-      const note = await onSave(renameOn ? saved : { ...saved, template: '', pattern: '', replacement: '' })
+      const note = await onSave(
+        renameOn
+          ? { ...saved, template: saved.template || (f.mode === 'regex' ? '' : DEFAULT_TEMPLATE) }
+          : { ...saved, template: '', pattern: '', replacement: '' },
+      )
       if (note) {
         // nothing happened and there is a reason - say it here rather than
         // behind a closing dialog, where the user would never scroll to it
@@ -449,11 +485,11 @@ export function WatchForm({
           {watchId ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="min-w-0 text-ctl-sm">
-                {initial.mediaId
+                {matchId
                   ? t('watch.matchNow', {
                       title: folder?.title || initial.remotePath.split('/').pop(),
-                      src: providerName(initial.mediaSource),
-                      id: initial.mediaId,
+                      src: providerName(matchSource),
+                      id: matchId,
                     })
                   : t('watch.matchNone')}
               </p>
@@ -474,7 +510,8 @@ export function WatchForm({
                 source: explained?.source || initial.mediaSource,
               }}
               onClose={() => setMatching(false)}
-              onPicked={() => {
+              onPicked={(id) => {
+                setPicked(id)
                 setMatching(false)
                 void qc.invalidateQueries({ queryKey: ['watches'] })
                 void qc.invalidateQueries({ queryKey: ['catalog-explain', serverId, initial.remotePath] })
@@ -581,7 +618,17 @@ export function WatchForm({
               <div className="flex items-center justify-between">
                 <h3 className="ws-form-h">{t('watch.sectionRename')}</h3>
                 <label className="flex items-center gap-2 text-sm text-t-secondary">
-                  <input type="checkbox" checked={renameOn} onChange={(e) => setRenameOn(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={renameOn}
+                    onChange={(e) => {
+                      setRenameOn(e.target.checked)
+                      // the field would show the default as a placeholder only,
+                      // and an empty template is saved as "off"
+                      if (e.target.checked && !f.template && !f.pattern)
+                        setF({ ...f, mode: 'template', template: DEFAULT_TEMPLATE })
+                    }}
+                  />
                   {t('watch.renameToggle')}
                 </label>
               </div>
@@ -609,19 +656,21 @@ export function WatchForm({
             {pairs && <RenamePreview pairs={pairs} sizes={sizes} target={targetEntries} busy={previewBusy} />}
           </>
         )}
-
-        {fsError && <FsErrorNote code={fsError.code} dir={fsError.dir} />}
-        {error && (
-          <p className="rounded-md border border-err/40 px-3 py-2 text-sm text-err" role="alert">
-            {error}
-          </p>
-        )}
       </div>
 
       {/* the outcome belongs next to the button that caused it: in the
             scrollable body it would sit below the fold, which is exactly how
             the old notice above the page managed to stay unread */}
       <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle px-5 py-3">
+        {/* a refused save: here, next to the button that was pressed */}
+        {(fsError || error) && (
+          <div className="max-h-40 min-w-0 basis-full space-y-2 overflow-y-auto" role="alert">
+            {fsError && <FsErrorNote code={fsError.code} dir={fsError.dir} />}
+            {error && (
+              <p className="rounded-md border border-err/40 px-3 py-2 text-sm wrap-break-word text-err">{error}</p>
+            )}
+          </div>
+        )}
         {notice && (
           <p className="mr-auto min-w-0 flex-1 text-ctl-sm text-warn" role="status">
             {notice}

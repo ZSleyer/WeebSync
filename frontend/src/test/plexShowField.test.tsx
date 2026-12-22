@@ -16,12 +16,20 @@ const state: PlexShowState = {
   ],
 }
 
-function open(onDone = vi.fn()) {
-  render(<PlexShowField watchId={1} state={state} onDone={onDone} />)
+function open(onDone = vi.fn(), over: Partial<PlexShowState> = {}) {
+  render(<PlexShowField watchId={1} state={{ ...state, ...over }} onDone={onDone} />)
   return { onDone, input: screen.getByRole('combobox') }
 }
 
 describe('PlexShowField', () => {
+  it('offers removing the binding only for a hand-picked show', () => {
+    const { unmount } = render(<PlexShowField watchId={1} state={state} onDone={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'watch.plexShowClear' })).toBeNull()
+    unmount()
+    render(<PlexShowField watchId={1} state={{ ...state, source: 'manual' }} onDone={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'watch.plexShowClear' })).toBeInTheDocument()
+  })
+
   it('shows the bound show in the field', () => {
     const { input } = open()
     expect(input).toHaveValue('Re:ZERO')
@@ -70,7 +78,7 @@ describe('PlexShowField', () => {
 
   it('sends an empty key to hand the series back to the automatic routes', async () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue(undefined as never)
-    open()
+    open(vi.fn(), { source: 'manual' })
 
     fireEvent.click(screen.getByText('watch.plexShowClear'))
     await waitFor(() => expect(put).toHaveBeenCalledWith('/api/watches/1/plex-show', { ratingKey: '' }))

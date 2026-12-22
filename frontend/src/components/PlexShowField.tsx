@@ -180,7 +180,8 @@ export default function PlexShowField({
             )}
           </ul>
         </div>
-        {state.show && (
+        {/* only a hand-picked show: removing an automatic one is undone at once, the backend finds it again */}
+        {state.show && state.source === 'manual' && (
           <Button size="sm" className="shrink-0" disabled={busy} onClick={() => void pick('')}>
             <Trash2 aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />
             {t('watch.plexShowClear')}

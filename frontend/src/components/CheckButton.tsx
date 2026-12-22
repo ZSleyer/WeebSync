@@ -73,8 +73,11 @@ export function CheckButton({
     else if (!isFetching && (seen.current || dataUpdatedAt >= since.current)) setPhase({ k: 'idle' })
   }, [phase.k, mine.length, isFetching, dataUpdatedAt])
 
+  // another button (or the menu) may be checking this watch already: that is
+  // this button's checking phase too, not a tap to drop back to rest
+  const busy = phase.k === 'checking' || (phase.k === 'idle' && act.checking.has(watchId))
   const run = async () => {
-    if (phase.k !== 'idle') return
+    if (phase.k !== 'idle' || busy) return
     setPhase({ k: 'checking' })
     const out = await act.check(watchId)
     // only an answered check can say "nothing new": a queued one ("checking")
@@ -87,34 +90,32 @@ export function CheckButton({
     }
     setPhase({ k: 'follow', ids: out.queued })
   }
-  const label =
-    phase.k === 'checking'
-      ? t('watch.checking')
-      : phase.k === 'none'
-        ? t('watch.checkNothing')
-        : phase.k === 'follow'
-          ? all
-            ? t('watch.checkDone', { count: mine.length })
-            : bad
-              ? t('watch.checkFailedDl', { count: failed })
-              : t('watch.checkLoading', {
-                  k: Math.min(finished + 1, mine.length || 1),
-                  n: mine.length || phase.ids.length,
-                })
-          : (idleLabel ?? t('watch.checkNow'))
+  const label = busy
+    ? t('watch.checking')
+    : phase.k === 'none'
+      ? t('watch.checkNothing')
+      : phase.k === 'follow'
+        ? all
+          ? t('watch.checkDone', { count: mine.length })
+          : bad
+            ? t('watch.checkFailedDl', { count: failed })
+            : t('watch.checkLoading', {
+                k: Math.min(finished + 1, mine.length || 1),
+                n: mine.length || phase.ids.length,
+              })
+        : (idleLabel ?? t('watch.checkNow'))
   // the roll steps with every change of what the button says
-  const step =
-    phase.k === 'idle' ? 0 : phase.k === 'checking' ? 1 : phase.k === 'none' ? 2 : 3 + finished + (ended ? 1 : 0)
+  const step = busy ? 1 : phase.k === 'idle' ? 0 : phase.k === 'none' ? 2 : 3 + finished + (ended ? 1 : 0)
   // a button's children are presentational, so a live region inside it is not
   // announced: the progress is spoken from a region beside it (nothing at rest)
-  const spoken = phase.k === 'idle' ? '' : all && variant === 'sync' ? t('series.sync.allHere') : label
+  const spoken = phase.k === 'idle' && !busy ? '' : all && variant === 'sync' ? t('series.sync.allHere') : label
   const live = (
     <span role="status" className="sr-only">
       {spoken}
     </span>
   )
   if (variant === 'sync') {
-    const state = all ? 'done' : bad ? 'error' : phase.k === 'checking' || phase.k === 'follow' ? 'run' : 'idle'
+    const state = all ? 'done' : bad ? 'error' : busy || phase.k === 'follow' ? 'run' : 'idle'
     return (
       <>
         <button
@@ -139,7 +140,7 @@ export function CheckButton({
       <Button
         size="sm"
         onClick={run}
-        aria-busy={phase.k === 'checking' || (phase.k === 'follow' && !all)}
+        aria-busy={busy || (phase.k === 'follow' && !all)}
         className="relative overflow-hidden"
       >
         {phase.k === 'follow' && (
@@ -152,7 +153,7 @@ export function CheckButton({
         <RefreshCw
           aria-hidden
           size="1em"
-          className={`relative mr-1 inline align-[-0.125em] ${phase.k === 'checking' ? 'animate-spin motion-reduce:animate-none' : ''}`}
+          className={`relative mr-1 inline align-[-0.125em] ${busy ? 'animate-spin motion-reduce:animate-none' : ''}`}
         />
         <span className="relative">
           <Slot step={step}>{label}</Slot>

@@ -47,8 +47,12 @@ export interface RenameProfile {
 
 export const TITLE_LANGS = ['de-DE', 'en-US', 'ja-JP', 'fr-FR', 'es-ES', 'it-IT', 'pt-BR', 'ru-RU', 'ko-KR', 'zh-CN']
 
+// what the empty template field shows as its placeholder, and what the rule
+// falls back to: a placeholder is not a value and would be saved as nothing
+export const DEFAULT_TEMPLATE = '{title} - S{season:02}E{episode:02}'
+
 export const PRESETS = [
-  { key: 'rename.presetPlex', patch: { template: '{title} - S{season:02}E{episode:02}' } },
+  { key: 'rename.presetPlex', patch: { template: DEFAULT_TEMPLATE } },
   { key: 'rename.presetCompact', patch: { template: '{title}.S{season:02}E{episode:02}', separator: '.' } },
   { key: 'rename.presetGroup', patch: { template: '[{group}] {title} - {episode:02}' } },
   { key: 'rename.presetTags', patch: { template: '{title} - S{season:02}E{episode:02} [{dub}][{resolution}]' } },
@@ -402,7 +406,7 @@ export default function RenameOptions({
               id={`${idPrefix}-template`}
               kind="code"
               className="font-mono"
-              placeholder="{title} - S{season:02}E{episode:02}"
+              placeholder={DEFAULT_TEMPLATE}
               value={rule.template}
               onChange={(e) => onChange({ template: e.target.value })}
             />

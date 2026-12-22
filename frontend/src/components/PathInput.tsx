@@ -9,12 +9,13 @@ import { api, type Entry } from '../api'
 // insensitive). Used to autocomplete a typed path from an existing listing.
 export function suggestDirs(partial: string, entries: Entry[]): string[] {
   const slash = partial.lastIndexOf('/')
-  const parent = slash >= 0 ? partial.slice(0, slash) : ''
-  const prefix = (slash >= 0 ? partial.slice(slash + 1) : partial).toLowerCase()
+  // the typed head, slash included: "/Ani" must stay "/Anime", not "Anime"
+  const head = partial.slice(0, slash + 1)
+  const prefix = partial.slice(slash + 1).toLowerCase()
   return entries
     .filter((e) => e.isDir && e.name.toLowerCase().startsWith(prefix))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((e) => (parent ? `${parent}/` : '') + e.name)
+    .map((e) => head + e.name)
 }
 
 // Strip trailing separators without a regex: `/\/+$/` backtracks per slash

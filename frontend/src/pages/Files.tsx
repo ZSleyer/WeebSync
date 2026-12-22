@@ -94,7 +94,7 @@ import PathInput from '../components/PathInput'
 import FileIcon from '../components/FileIcon'
 import PageActions, { PageToolbar, WIDE_MQ } from '../components/PageActions'
 import { TrashButton } from './Trash'
-import RenameOptions, { type RenameProfile, type RenameRule } from '../components/RenameOptions'
+import RenameOptions, { DEFAULT_TEMPLATE, type RenameProfile, type RenameRule } from '../components/RenameOptions'
 import RenamePreview from '../components/RenamePreview'
 import { useRenamePreview } from '../components/useRenamePreview'
 import {
@@ -1747,7 +1747,14 @@ export function CatalogGrid({
                       renaming?.path === it.entry.path ? (
                         <InlineRename name={it.entry.name} onDone={renaming.onDone} className="w-full" />
                       ) : (
-                        <span className="break-words">{folderName(it.entry.name)}</span>
+                        // opens like the plain folders above: the name was no control at all
+                        <button
+                          type="button"
+                          className="text-left break-words"
+                          onClick={() => onNavigate(it.entry.path)}
+                        >
+                          {folderName(it.entry.name)}
+                        </button>
                       )
                     }
                     sub={
@@ -2295,7 +2302,12 @@ function SyncForm({
               label={t('watch.renameToggle')}
               labelClassName="text-sm text-t-secondary"
               checked={renameOn}
-              onChange={(e) => setRenameOn(e.target.checked)}
+              onChange={(e) => {
+                setRenameOn(e.target.checked)
+                // the default is a placeholder only: left empty, nothing was renamed
+                if (e.target.checked && !rule.template && !rule.pattern)
+                  setRule({ ...rule, mode: 'template', template: DEFAULT_TEMPLATE })
+              }}
             />
           </div>
           {renameOn && (

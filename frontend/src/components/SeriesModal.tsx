@@ -681,7 +681,16 @@ function SeriesCard({
             key: 'gaps',
             label: t('series.fillGaps'),
             icon: <RefreshCw aria-hidden size="1em" />,
-            onClick: () => void act.check(w.id),
+            onClick: () =>
+              void act.check(w.id).then((out) => {
+                // the menu closed on the tap: the outcome has to be said here
+                if (!out || out.status !== 'checked' || out.error) return
+                toast({
+                  message: out.queued?.length
+                    ? t('remote.queued', { count: out.queued.length })
+                    : t('watch.checkNothing'),
+                })
+              }),
           },
         ]
       : []),
@@ -734,7 +743,10 @@ function SeriesCard({
               void shareLink(
                 `${window.location.origin}${titleUrl({ source, id: media.id, n: 0 })}`,
                 cur.title || mediaTitle(media, ''),
-              ).then((r) => r === 'copied' && toast({ message: t('common.linkCopied') })),
+              ).then((r) => {
+                if (r === 'copied') toast({ message: t('common.linkCopied') })
+                else if (r === 'failed') toast({ message: t('files.copyFailed'), error: true })
+              }),
           },
         ]
       : []),

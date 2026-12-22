@@ -27,6 +27,28 @@ const editor = () => screen.queryByRole('combobox', { name: 'remote.editPath' })
 afterEach(() => vi.restoreAllMocks())
 
 describe('PathCrumbs', () => {
+  it('commits a typed path without submitting a form around it', () => {
+    const outer = vi.fn((e: { preventDefault: () => void }) => e.preventDefault())
+    const onNavigate = vi.fn()
+    vi.spyOn(api, 'get').mockResolvedValue([])
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <form onSubmit={outer}>
+          <PathCrumbs path="a" onNavigate={onNavigate} fetchPath={(p) => p} queryKey={['local']} />
+        </form>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(document.querySelector('.ws-crumbs-row') as HTMLElement)
+    fireEvent.change(editor()!, { target: { value: 'b/c' } })
+    fireEvent.click(screen.getByRole('button', { name: 'files.openPath' }))
+    expect(onNavigate).toHaveBeenCalledWith('b/c')
+    fireEvent.click(document.querySelector('.ws-crumbs-row') as HTMLElement)
+    fireEvent.change(editor()!, { target: { value: 'd' } })
+    fireEvent.keyDown(editor()!, { key: 'Enter' })
+    expect(onNavigate).toHaveBeenLastCalledWith('d')
+    expect(outer).not.toHaveBeenCalled()
+  })
+
   it('opens the path editor from the empty space of the row', () => {
     const { row } = crumbs()
     expect(editor()).toBeNull()

@@ -90,13 +90,10 @@ export function PathCrumbs({
       setEditing(false)
     }
     return (
-      <form
-        className="ws-path-in"
-        onSubmit={(e) => {
-          e.preventDefault()
-          open(draft)
-        }}
-      >
+      // a div, not a form: the picker sits inside the watch form, where a
+      // nested form is invalid and its submit reached the outer one. Enter
+      // belongs to the input (onCommit); the button commits the draft.
+      <div className="ws-path-in">
         <PathInput
           value={draft}
           onChange={setDraft}
@@ -107,8 +104,10 @@ export function PathCrumbs({
           ariaLabel={t('remote.editPath')}
           autoFocus
         />
-        <Button type="submit">{t('files.openPath')}</Button>
-      </form>
+        <Button type="button" onClick={() => open(draft)}>
+          {t('files.openPath')}
+        </Button>
+      </div>
     )
   }
 
@@ -551,7 +550,12 @@ export function LocalPicker({ path, onNavigate }: { path: string; onNavigate: (p
           placeholder={t('remote.newFolder')}
           value={newDir}
           onChange={(e) => setNewDir(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && mkdir()}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            // inside the watch form Enter would submit it as well
+            e.preventDefault()
+            void mkdir()
+          }}
         />
         <Button size="sm" className="shrink-0" onClick={mkdir}>
           <FolderPlus aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />
