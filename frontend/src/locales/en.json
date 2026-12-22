@@ -2535,7 +2535,8 @@
     "tmdbConnectHintAdmin": "Enter a TMDB API key under Services",
     "pushDeviceOff": "This device does not receive push messages. Switch push on for this device above.",
     "rateLimitClear": "Reset",
-    "rateLimitClearAll": "Reset all"
+    "rateLimitClearAll": "Reset all",
+    "pushNoWorker": "The background service of the app could not start in this browser, so push cannot work. Reload the page and open it over HTTPS."
   },
   "status": {
     "queued": "queued",

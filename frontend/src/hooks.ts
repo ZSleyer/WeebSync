@@ -17,8 +17,8 @@ let localeSynced = false
 export async function logout() {
   // The push endpoint goes along in the logout body: the server drops that
   // subscription itself, which also covers one from before subscriptions were
-  // tied to a session. Reading it is capped (the service worker may be
-  // missing, so ready never settles) and best effort.
+  // tied to a session. Reading it is best effort and capped, so a browser
+  // that is slow to answer never holds the logout up.
   const endpoint = await Promise.race([
     pushSubscription().then(
       (sub) => sub?.endpoint ?? '',

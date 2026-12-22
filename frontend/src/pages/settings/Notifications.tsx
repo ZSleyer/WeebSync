@@ -55,7 +55,7 @@ interface NotifyPrefs {
   freq: string
 }
 
-type PushState = 'ok' | 'denied' | 'unsupported' | ''
+type PushState = 'ok' | 'denied' | 'unsupported' | 'noworker' | ''
 
 // This browser's push subscription: whether it is on, and why it cannot be.
 // The categories table needs it too, to say when a category set to push
@@ -131,6 +131,11 @@ function PushSection({ push }: { push: ReturnType<typeof useDevicePush> }) {
       {state === 'denied' && (
         <p className="sf-note text-err" role="alert">
           {t('settings.pushDenied')} <Help about={t('settings.pushEnable')}>{t('settings.pushDeniedHelp')}</Help>
+        </p>
+      )}
+      {state === 'noworker' && (
+        <p className="sf-note text-err" role="alert">
+          {t('settings.pushNoWorker')}
         </p>
       )}
       {state === 'unsupported' && (

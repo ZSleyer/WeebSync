@@ -2535,7 +2535,8 @@
     "tmdbConnectHintAdmin": "TMDB-API-Key unter Dienste eintragen",
     "pushDeviceOff": "Dieses Gerät empfängt keine Push-Nachrichten. Schalte oben Push auf diesem Gerät ein.",
     "rateLimitClear": "Zurücksetzen",
-    "rateLimitClearAll": "Alle zurücksetzen"
+    "rateLimitClearAll": "Alle zurücksetzen",
+    "pushNoWorker": "Der Hintergrunddienst der App konnte in diesem Browser nicht starten, deshalb funktioniert Push nicht. Lade die Seite neu und öffne sie über HTTPS."
   },
   "status": {
     "queued": "wartend",

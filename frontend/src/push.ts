@@ -20,18 +20,43 @@ export function pushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 }
 
+// how long a tap on the push switch waits for a worker that is still installing
+const WORKER_WAIT_MS = 15000
+
+/** null without a registration: `ready` would never settle then. */
 export async function pushSubscription(): Promise<PushSubscription | null> {
   if (!pushSupported()) return null
-  const reg = await navigator.serviceWorker.ready
-  return reg.pushManager.getSubscription()
+  const reg = await navigator.serviceWorker.getRegistration()
+  return reg ? reg.pushManager.getSubscription() : null
 }
 
-export async function subscribePush(): Promise<'ok' | 'denied' | 'unsupported'> {
+// The worker push needs: registered if it is not yet, and active. One that is
+// still installing (first visit) is waited for, capped; null when there is
+// none to be had (blocked, plain http, a dev server).
+async function activeWorker(): Promise<ServiceWorkerRegistration | null> {
+  const reg =
+    (await navigator.serviceWorker.getRegistration()) ??
+    (await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => null))
+  if (!reg) return null
+  if (reg.active) return reg
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const cap = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), WORKER_WAIT_MS)
+  })
+  try {
+    return await Promise.race([navigator.serviceWorker.ready, cap])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function subscribePush(): Promise<'ok' | 'denied' | 'unsupported' | 'noworker'> {
   if (!pushSupported()) return 'unsupported'
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') return 'denied'
+  const reg = await activeWorker()
+  if (!reg) return 'noworker'
   const { key } = await api.get<{ key: string }>('/api/push/key')
-  const reg = await navigator.serviceWorker.ready
   const sub = await reg.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: urlB64ToUint8Array(key),
