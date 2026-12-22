@@ -23,7 +23,9 @@ export interface HelpProps {
  * setting means. What the user has to see - an error, the consequence of an
  * act that cannot be undone, a state - is not help and stays in the page.
  *
- * Never inside a <label> or a heading: it would become part of the name.
+ * Put it behind the caption in a `.t-help-cap`: there it always stands behind
+ * the last word, never on a line of its own. Never inside a <label> or a
+ * heading: it would become part of the name.
  */
 export function Help({ children, id, about, className }: HelpProps) {
   const name = useContext(HelpLabelContext)

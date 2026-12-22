@@ -1468,6 +1468,11 @@ dialog:not([open])::backdrop { opacity: 0; }
 /* Help: an explanation behind a question mark. The circle is small, the
    button around it a full 24px target (more under a finger). */
 .t-help { position: relative; display: inline-flex; vertical-align: middle; }
+/* The caption keeps the button's width free at its end and the button takes no
+   width of its own, so wherever the last word ends, it fits behind it. */
+.t-help-cap:has(> .t-help:last-child) { padding-inline-end: 1.75rem; }
+.t-help-cap > .t-help { margin-inline-start: 0.25rem; }
+.t-help-cap > .t-help:last-child { margin-inline-end: -1.75rem; }
 .t-help-btn {
   position: relative;
   display: inline-grid;
@@ -2194,6 +2199,8 @@ p > .t-link::before {
   white-space: nowrap;
   transition: color var(--dur-2);
 }
+/* labels too long for one line: two equal rows */
+.t-seg[data-rows="2"] { display: grid; grid-template-columns: repeat(calc(var(--n) / 2), minmax(0, 1fr)); }
 .t-seg--md .t-seg-btn { min-height: 2.5rem; font-size: var(--ctl-fs); }
 .t-seg-btn[aria-pressed="true"] { color: var(--fg); font-weight: 500; }
 .t-seg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -2273,7 +2280,8 @@ input[type='checkbox'].t-switch:disabled { opacity: 0.6; }
 .t-sf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; margin: 0.75rem 0 0; align-content: start; }
 .t-sf--row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; }
 .t-sf--row > .t-sf-h { grid-column: 1 / -1; }
-.t-sf-l { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 500; color: var(--fg); }
+.t-sf-l { font-size: 0.875rem; font-weight: 500; color: var(--fg); }
+.t-sf-l > * + .t-badge, .t-sf-l > .t-help + * { margin-inline-start: 0.5rem; }
 .t-sf-h { margin: 0; font-size: var(--fs-meta); color: var(--fg-3); }
 
 /* ── Covers: rounded, no ring. Without art, the title on a gradient in its

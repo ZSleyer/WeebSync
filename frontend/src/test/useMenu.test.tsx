@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Menu, MenuItem, useMenu } from 'fluid-lycoris'
 
 // The wrapper ref decides what counts as "inside", so the hook is exercised
@@ -87,11 +87,38 @@ describe('useMenu', () => {
     expect(screen.getByRole('listbox')).toBeInTheDocument()
   })
 
-  it('closes when something outside the wrapper scrolls', () => {
+  // jsdom has no layout: the wrapper's place is what the test says it is
+  const place = (top: () => number) =>
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({
+      top: top(),
+      left: 0,
+      right: 0,
+      bottom: 0,
+      width: 0,
+      height: 0,
+      x: 0,
+      y: top(),
+      toJSON: () => ({}),
+    }))
+
+  it('closes when a scroll moves the anchor', () => {
+    let top = 100
+    const spy = place(() => top)
+    render(<MenuHarness />)
+    openMenu()
+    top = 40
+    fireEvent.scroll(document.body)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    spy.mockRestore()
+  })
+
+  it('stays open when a scroll leaves the anchor where it is (a sheet growing under it)', () => {
+    const spy = place(() => 100)
     render(<MenuHarness />)
     openMenu()
     fireEvent.scroll(document.body)
-    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    spy.mockRestore()
   })
 
   it('stays open when the list itself scrolls', () => {

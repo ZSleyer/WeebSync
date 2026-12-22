@@ -55,7 +55,7 @@ export interface SettingsFieldProps {
 export function SettingsField({ label, hint, hintId, note, noteId, htmlFor, badge, row, children, className }: SettingsFieldProps) {
   return (
     <div className={cx('t-sf', row && 't-sf--row', className)}>
-      <div className="t-sf-l">
+      <div className="t-sf-l t-help-cap">
         {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span>{label}</span>}
         {hint !== undefined && (
           <Help id={hintId} about={typeof label === 'string' ? label : undefined}>

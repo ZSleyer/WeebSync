@@ -1974,8 +1974,9 @@ export function segmentIndex<T extends string>(options: SegmentedOption<T>[], va
  * One choice out of a few, as a group of pressed buttons on a quiet track:
  * list or calendar, light or dark. A thumb glides under the picked option on
  * the calm spring. The options share the width equally while their labels
- * fit; a label that does not fit keeps its own width and the rest wrap to a
- * second line, so a label never runs over its neighbour. The thumb is placed
+ * fit. When they do not, an even number stands in two equal rows (four as two
+ * by two, never three and a stray one); an odd number wraps, each label at its
+ * own width, so a label never runs over its neighbour. The thumb is placed
  * on the picked button itself, which is why it follows either layout.
  */
 export function Segmented<T extends string>({ value, onChange, options, size = 'sm', className, ...aria }: SegmentedProps<T>) {
@@ -1983,9 +1984,13 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = box.current
-    if (!el || i < 0 || typeof ResizeObserver !== 'function') return
+    if (!el || typeof ResizeObserver !== 'function') return
     const place = () => {
-      const b = el.querySelectorAll<HTMLElement>('.t-seg-btn')[i]
+      const all = el.querySelectorAll<HTMLElement>('.t-seg-btn')
+      const b = all[i]
+      // measured in the one-line layout: did the last option fall off the line?
+      delete el.dataset.rows
+      if (all.length > 2 && all.length % 2 === 0 && all[all.length - 1].offsetTop > all[0].offsetTop) el.dataset.rows = '2'
       if (!b) return
       el.style.setProperty('--seg-x', `${b.offsetLeft}px`)
       el.style.setProperty('--seg-y', `${b.offsetTop}px`)

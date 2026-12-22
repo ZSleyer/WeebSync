@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { CloseLabelContext, Dialog } from 'fluid-lycoris'
+import { CloseLabelContext, Dialog, Help } from 'fluid-lycoris'
 
 // HTMLDialogElement is shimmed in src/test/setup.ts because jsdom 29 ships no
 // dialog behaviour. What the shim covers is exactly what these tests assert on:
@@ -195,6 +195,22 @@ describe('Dialog', () => {
     expect(fireEvent(dialogOf(container), new Event('cancel', { cancelable: true }))).toBe(false)
     expect(onClose).not.toHaveBeenCalled()
     expect(dialogOf(container).open).toBe(true)
+  })
+
+  it('leaves Escape to an open explanation (Help) inside the dialog', () => {
+    const onClose = vi.fn()
+    const { container, getByRole } = render(
+      <Dialog onClose={onClose}>
+        <Help>what it means</Help>
+      </Dialog>,
+    )
+    fireEvent.click(getByRole('button', { name: 'Help' }))
+    expect(fireEvent(dialogOf(container), new Event('cancel', { cancelable: true }))).toBe(false)
+    expect(fireEvent.keyDown(dialogOf(container), { key: 'Escape' })).toBe(false)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(dialogOf(container).open).toBe(true)
+    // the explanation answered the key; with it closed the next one closes the dialog
+    expect(getByRole('button', { name: 'Help' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('does not let an expanded disclosure swallow Escape', () => {

@@ -30,6 +30,7 @@ export function useMenu<T extends HTMLElement = HTMLDivElement>() {
 
   useEffect(() => {
     if (!open) return
+    const from = ref.current?.getBoundingClientRect()
     const onDoc = (e: Event) => {
       if (e instanceof KeyboardEvent) {
         if (e.key === 'Escape') {
@@ -39,6 +40,12 @@ export function useMenu<T extends HTMLElement = HTMLDivElement>() {
           if (ref.current?.contains(document.activeElement))
             ref.current.querySelector<HTMLElement>('[aria-expanded]')?.focus()
         }
+      } else if (e.type === 'scroll') {
+        // only a scroll that moved the anchor matters: a sheet growing under
+        // an open list keeps the trigger where it is
+        const r = ref.current?.getBoundingClientRect()
+        if (!r || !from) return
+        if (Math.abs(r.top - from.top) > 1 || Math.abs(r.left - from.left) > 1) setOpen(false)
       } else if (ref.current && !ref.current.contains(e.target as Node)) {
         setOpen(false)
       }
@@ -49,7 +56,8 @@ export function useMenu<T extends HTMLElement = HTMLDivElement>() {
     // keeps the menu open (data-keep-open, or aria-disabled) keeps the focus,
     // so the arrow keys carry on from it.
     const onPick = (e: Event) => {
-      const item = e.target instanceof Element ? e.target.closest<HTMLElement>('[role^="menuitem"], [role="option"]') : null
+      const item =
+        e.target instanceof Element ? e.target.closest<HTMLElement>('[role^="menuitem"], [role="option"]') : null
       if (!item || !ref.current?.contains(item)) return
       if (item.hasAttribute('data-keep-open') || item.getAttribute('aria-disabled') === 'true') return
       ref.current.querySelector<HTMLElement>('[aria-expanded]')?.focus()

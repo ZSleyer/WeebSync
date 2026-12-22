@@ -123,7 +123,8 @@ export function Dialog({
     if (onRequestClose && !(await onRequestClose())) return
     shut()
   }
-  const menuOpen = () => !!ref.current?.querySelector('[aria-haspopup][aria-expanded="true"]')
+  const menuOpen = () =>
+    !!ref.current?.querySelector('[aria-haspopup][aria-expanded="true"], .t-help-btn[aria-expanded="true"]')
 
   // A sheet opens at a height that suits a form and has a second, taller one.
   // Two things ask for it: a pull upwards on its face (see useSheetDrag), and
@@ -247,9 +248,7 @@ export function Dialog({
           last resort: content taller than the dialog would otherwise be clipped
           with no way to reach it. Modals that scroll a section of their own
           (`dialog-body`) never reach this overflow. */}
-      <div className={cx('flex flex-col overflow-y-auto', danger && 't-panel--danger', bodyClassName)}>
-        {children}
-      </div>
+      <div className={cx('flex flex-col overflow-y-auto', danger && 't-panel--danger', bodyClassName)}>{children}</div>
     </dialog>
   )
 }

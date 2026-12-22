@@ -883,6 +883,27 @@ describe('ActionBar, Disclosure and Segmented', () => {
     fireEvent.click(cal)
     expect(onChange).toHaveBeenCalledWith('calendar')
   })
+
+  it('stands four options that miss the line in two equal rows, never three and one', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+    // the last option falls to a second line
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.textContent === 'D' ? 40 : 0
+    })
+    const options = (n: number) => ['A', 'B', 'C', 'D'].slice(-n).map((v) => ({ value: v, label: v }))
+    render(<Segmented aria-label="vier" value="A" onChange={() => {}} options={options(4)} />)
+    render(<Segmented aria-label="drei" value="B" onChange={() => {}} options={options(3)} />)
+    expect(screen.getByRole('group', { name: 'vier' }).dataset.rows).toBe('2')
+    expect(screen.getByRole('group', { name: 'drei' }).dataset.rows).toBeUndefined()
+    top.mockRestore()
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('Sparkline', () => {

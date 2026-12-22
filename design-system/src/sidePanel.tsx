@@ -69,7 +69,8 @@ export function SidePanel({ children, onRequestClose, returnFocus, className, ..
         // a modal opened from inside answers its own Escape
         if ((e.target as HTMLElement).closest('dialog')) return
         // an open menu owns Escape, as in Dialog
-        if (ref.current?.querySelector('[aria-haspopup][aria-expanded="true"]')) return
+        if (ref.current?.querySelector('[aria-haspopup][aria-expanded="true"], .t-help-btn[aria-expanded="true"]'))
+          return
         e.preventDefault()
         onRequestClose()
       }}
