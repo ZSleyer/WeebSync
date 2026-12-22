@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppShell, EmptyState, enterPage, Kbd, TabBar, useMediaQuery } from 'fluid-lycoris'
 import { api, type Download } from './api'
+import { copyText } from './clipboard'
 import { bugReport } from './bugReport'
 import { useAuth, useEvents, useKeyboardUp, useMediaServer } from './hooks'
 import Brand from './components/Brand'
@@ -155,15 +156,12 @@ function ErrorDetails({ error }: { error: unknown }) {
     () => bugReport(error, { version: qc.getQueryData<{ version?: string }>(['version'])?.version }),
     [error, qc],
   )
-  const copy = () =>
-    navigator.clipboard.writeText(report).then(
-      () => setCopied(true),
-      // no clipboard (an insecure origin, a refusal): select it for Ctrl+C
-      () => {
-        const sel = getSelection()
-        if (pre.current && sel) sel.selectAllChildren(pre.current)
-      },
-    )
+  const copy = async () => {
+    if (await copyText(report)) return setCopied(true)
+    // refused: select it for Ctrl+C
+    const sel = getSelection()
+    if (pre.current && sel) sel.selectAllChildren(pre.current)
+  }
   return (
     <details className="ws-err-details">
       <summary>{t('app.details')}</summary>

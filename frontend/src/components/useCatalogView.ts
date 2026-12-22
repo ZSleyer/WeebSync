@@ -94,5 +94,9 @@ export function useCatalogView(serverId: number, path: string) {
     }
   }
 
-  return { view, value, set, scoped }
+  // "show files" of a folder: its list, whatever its own mark says. For the
+  // folder it opens, not the one in view, which keeps its catalog for the way back
+  const showFiles = (target: string) => setPeek({ folder: `${serverId}:${target}`, view: 'classic' })
+
+  return { view, value, set, scoped, showFiles }
 }

@@ -71,6 +71,7 @@ import {
   type SubfolderMode,
   type Watch,
 } from '../api'
+import { copyText } from '../clipboard'
 import {
   CATALOG_SORTS,
   CATALOG_STATUSES,
@@ -116,19 +117,6 @@ import { SkeletonRows } from '../components/Loading'
 import { CatalogWhy } from '../components/CatalogWhy'
 import { InlineRename, type Renaming } from '../components/InlineRename'
 import './files.css'
-
-/**
- * The selection while the browser shows `path`: a row of this folder, or the
- * folder itself (picked from "this folder" above a folder of only files). Back
- * or forward lands in another folder and a pick made in the old one goes. The
- * folder itself was missing: its parent is one level up, so that pick was
- * dropped the moment it was made and "Pick" did nothing.
- */
-export function pickedHere(picked: Entry | null, path: string): Entry | null {
-  if (!picked) return null
-  const at = picked.path.replace(/^\//, '')
-  return at.replace(/\/?[^/]*$/, '') === path || (picked.isDir && at === path) ? picked : null
-}
 
 // Where the browser is looking: the local library or one of the servers. An
 // explicit union, never a bare 0 - the catalog API addresses the local library
@@ -223,8 +211,14 @@ export default function Files() {
   // null = untouched, so the default target fills in; an emptied field is a
   // choice too (the download folder itself) and must not refill
   const [localPath, setLocalPath] = useState<string | null>(null)
-  const [picked, setSelection] = useState<Entry | null>(null)
-  const selection = pickedHere(picked, path)
+  // A pick counts in the folder it was made in: back or forward lands in
+  // another one and it goes. The place is remembered, not read off the entry's
+  // path: "this folder" is no child of itself, and a server's top level lists
+  // its root folder, so entries there are called /data/Show under path ''.
+  const place = `${source}:${path}`
+  const [picked, setPicked] = useState<{ entry: Entry; place: string } | null>(null)
+  const selection = picked?.place === place ? picked.entry : null
+  const setSelection = (entry: Entry | null, at = place) => setPicked(entry && { entry, place: at })
   // a finger held on a row: its actions as a sheet
   const [sheet, setSheet] = useState<Entry | null>(null)
   const [error, setError] = useState('')
@@ -270,7 +264,7 @@ export default function Files() {
   // forward or a link overtook it
   const leaving = useRef<string | null>(null)
   // one step in the browser: a new entry, the search is left behind
-  const go = (src: Source, to: string) => {
+  const go = (src: Source, to: string, replace = false) => {
     const next = new URLSearchParams()
     if (src === 'local') next.set('source', 'local')
     else next.set('server', String(src))
@@ -278,7 +272,7 @@ export default function Files() {
     // a step to where we already are has nothing stale to guard against; the
     // router still makes a new location of it, which would end the wait anyway
     if (next.toString() !== params.toString()) leaving.current = locationKey
-    setParams(next)
+    setParams(next, { replace })
     setQuery('')
   }
   // the last few searches, offered as chips while the field is focused and empty
@@ -337,7 +331,7 @@ export default function Files() {
 
   // default classic, catalog only for folders the user saved as catalog
   // (server-side scope mark); "once"/"saved" switch and persist per folder
-  const { view, value: viewValue, set: setView } = useCatalogView(active, path)
+  const { view, value: viewValue, set: setView, showFiles } = useCatalogView(active, path)
 
   // undo for an accidental sync click: cancel the just-queued batch
   const cancelQueued = async (ids: number[]) => {
@@ -424,6 +418,10 @@ export default function Files() {
   // the name turns into a field where it stands (list row or catalog tile);
   // its outcome comes back here
   const [renaming, setRenaming] = useState<Entry | null>(null)
+  // the folder in view, picked from "this folder": renamed or deleted, the
+  // page has to move along or it shows a folder that is not there any more
+  const isHere = (e: Entry) => e.isDir && e.path.replace(/^\//, '') === path
+  const parent = path.slice(0, Math.max(0, path.lastIndexOf('/')))
   const renameLocal = (e: Entry) => setRenaming(e)
   const renamed = async (e: Entry, name: string | null) => {
     setRenaming(null)
@@ -431,6 +429,7 @@ export default function Files() {
     setError('')
     try {
       await api.post('/api/browse/local/rename', { path: e.path, name })
+      if (isHere(e)) go(source, parent ? `${parent}/${name}` : name, true)
       refreshLocal()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('app.error'))
@@ -452,6 +451,7 @@ export default function Files() {
       // recursive only for directories: a folder the user confirmed goes
       // completely, a file needs no flag
       await api.del('/api/browse/local', { path: e.path, recursive: e.isDir })
+      if (isHere(e)) go(source, parent, true)
       refreshLocal()
       toast({ message: t('files.deleted') })
     } catch (err) {
@@ -463,10 +463,11 @@ export default function Files() {
   // and the bar acts on all of them. A local delete skips the trash, so it
   // asks first; no undo pretends otherwise.
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set())
-  const [checkedPlace, setCheckedPlace] = useState(`${source}:${path}`)
-  if (checkedPlace !== `${source}:${path}`) {
-    setCheckedPlace(`${source}:${path}`)
+  const [checkedPlace, setCheckedPlace] = useState(place)
+  if (checkedPlace !== place) {
+    setCheckedPlace(place)
     setChecked(new Set())
+    setRenaming(null)
     // a failure message belongs to the folder it happened in
     setError('')
   }
@@ -507,9 +508,8 @@ export default function Files() {
   }
 
   const copyPath = (e: Entry) =>
-    navigator.clipboard.writeText(e.path).then(
-      () => toast({ message: t('files.pathCopied') }),
-      () => toast({ message: `${t('files.copyFailed')} ${e.path}`, error: true }),
+    copyText(e.path).then((ok) =>
+      toast(ok ? { message: t('files.pathCopied') } : { message: `${t('files.copyFailed')} ${e.path}`, error: true }),
     )
 
   // the catalog tiles' long-press sheet: rename and delete on the local library
@@ -600,12 +600,18 @@ export default function Files() {
                   },
                 ]
               : []),
-            {
-              key: 'select',
-              icon: ListChecks,
-              label: t('files.selectMany'),
-              onClick: () => startSelecting(e),
-            },
+            // the checks sit on the rows of the list: the catalog has none,
+            // nor has the folder in view
+            ...(view === 'classic' && !isHere(e)
+              ? [
+                  {
+                    key: 'select',
+                    icon: ListChecks,
+                    label: t('files.selectMany'),
+                    onClick: () => startSelecting(e),
+                  },
+                ]
+              : []),
             {
               key: 'delete',
               icon: Trash2,
@@ -655,7 +661,16 @@ export default function Files() {
       {/* the shell carries the page title (app bar on a phone, title row on
           a desktop); the trash rides with it */}
       <PageActions>
-        <CatalogViewSwitch value={viewValue} onChange={setView} />
+        <CatalogViewSwitch
+          value={viewValue}
+          onChange={(v) => {
+            setView(v)
+            // what was picked, ticked or being renamed has no row in the other view
+            setSelection(null)
+            setChecked(new Set())
+            setRenaming(null)
+          }}
+        />
         <TrashButton />
       </PageActions>
 
@@ -763,9 +778,9 @@ export default function Files() {
                 }}
                 onShow={(e) => {
                   // a found file, or a folder picked for a sync: its parent, the entry picked in it
-                  navigate(e.path.slice(0, e.path.lastIndexOf('/')))
-                  setQuery('')
-                  setSelection(e)
+                  const dir = e.path.slice(0, e.path.lastIndexOf('/')).replace(/^\//, '')
+                  navigate(dir)
+                  setSelection(e, `${source}:${dir}`)
                 }}
               />
             ) : view === 'classic' ? (
@@ -776,7 +791,7 @@ export default function Files() {
                 fetchPath={browseUrl}
                 path={path}
                 onNavigate={navigate}
-                onSelect={setSelection}
+                onSelect={(e) => setSelection(e)}
                 selected={selection?.path}
                 emptyHint={isLocal ? t('files.emptyLocalHint') : undefined}
                 serverId={isLocal ? undefined : active}
@@ -787,7 +802,7 @@ export default function Files() {
                 onSort={setSort}
                 checked={canEdit ? checked : undefined}
                 onToggle={canEdit ? toggle : undefined}
-                onContextSelect={setSelection}
+                onContextSelect={(e) => setSelection(e)}
                 onLongPress={(e) => {
                   setSelection(e)
                   setSheet(e)
@@ -803,7 +818,7 @@ export default function Files() {
                   toggle: () => setView(viewValue === 'catalogPersist' ? 'catalogOnce' : 'catalogPersist'),
                 }}
                 onNavigate={navigate}
-                onSelect={setSelection}
+                onSelect={(e) => setSelection(e)}
                 selected={selection?.path}
                 onSync={
                   isLocal
@@ -824,11 +839,8 @@ export default function Files() {
                 cardActions={isLocal ? cardActions : undefined}
                 renaming={inPlace}
                 onOpenFiles={(p) => {
-                  // opening a title's files navigates into a subfolder; the view
-                  // re-derives from that folder's own scope (marks don't inherit,
-                  // so it lands in the classic list) - no explicit reset needed
+                  showFiles(p.replace(/^\//, ''))
                   navigate(p)
-                  if (isLocal) setView('classic')
                 }}
               />
             )}
@@ -1777,6 +1789,7 @@ export function CatalogGrid({
           {tiles.map((g, i) => {
             const it = g.items[0]
             const name = mediaTitle(g.media, it.entry.name)
+            const renamed = renaming && g.items.find((v) => v.entry.path === renaming.path)
             return (
               <Press
                 key={g.key}
@@ -1800,8 +1813,9 @@ export function CatalogGrid({
                 ) : (
                   <CatalogPendingTile name={folderName(it.entry.name)} />
                 )}
-                {g.media && g.items.length === 1 && renaming?.path === it.entry.path && (
-                  <InlineRename name={it.entry.name} onDone={renaming.onDone} className="mt-1 w-full font-mono" />
+                {/* any of the bundled folders: a version is picked in the card and renamed here */}
+                {g.media && renamed && renaming && (
+                  <InlineRename name={renamed.entry.name} onDone={renaming.onDone} className="mt-1 w-full font-mono" />
                 )}
               </Press>
             )
@@ -1823,7 +1837,7 @@ export function CatalogGrid({
           upcoming={data?.upcoming ?? []}
           missing={data?.missing ?? []}
           elsewhere={data?.elsewhere ?? {}}
-          onOpenFolder={onOpenFiles}
+          onOpenFolder={onNavigate}
         />
         {scopeSheet && (
           // the source chip's sheet: what the folder is matched against, the

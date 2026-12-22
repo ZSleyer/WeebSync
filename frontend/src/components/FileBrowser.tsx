@@ -391,15 +391,21 @@ export function FileBrowser({
         {leafDir && (
           <div className="ws-leaf">
             <span>{t('files.thisFolder')}</span>
-            <b>{leafDir.name}</b>
-            <button
-              type="button"
-              className="t-link t-link--2"
-              aria-label={t('remote.selectItem', { name: leafDir.name })}
-              onClick={() => onSelect!(leafDir)}
-            >
-              {t('files.pick')}
-            </button>
+            {renaming?.path === leafDir.path ? (
+              <InlineRename name={leafDir.name} onDone={renaming.onDone} />
+            ) : (
+              <>
+                <b>{leafDir.name}</b>
+                <button
+                  type="button"
+                  className="t-link t-link--2"
+                  aria-label={t('remote.selectItem', { name: leafDir.name })}
+                  onClick={() => onSelect!(leafDir)}
+                >
+                  {t('files.pick')}
+                </button>
+              </>
+            )}
           </div>
         )}
         {sortable && entries.length > 0 && (
