@@ -500,7 +500,11 @@ export function AudioPanel({ heading }: { heading?: boolean }) {
           <ol className="ws-au-list" aria-labelledby="ws-au-list">
             {q.tracks.map((e, n) => (
               <li key={e.path}>
-                <button type="button" aria-current={n === at ? 'true' : undefined} onClick={() => a.go(n)}>
+                <button
+                  type="button"
+                  aria-current={n === at ? 'true' : undefined}
+                  onClick={() => (n === at ? a.toggle() : a.go(n))}
+                >
                   <span className="n">{n + 1}</span>
                   <strong>{trackTitle(e)}</strong>
                 </button>

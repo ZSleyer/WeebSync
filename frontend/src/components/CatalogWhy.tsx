@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { Badge, Button, Dialog, Skeleton } from 'fluid-lycoris'
+import { afterBackEntry, Badge, Button, Dialog, Skeleton } from 'fluid-lycoris'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, type CatalogExplain } from '../api'
 import { NameTrace } from './NameTrace'
 
@@ -29,6 +29,7 @@ export function CatalogWhy({
 }) {
   const { t } = useTranslation()
   const titleId = useId()
+  const navigate = useNavigate()
   const q = useQuery({
     queryKey: ['catalog-explain', serverId, folder],
     queryFn: () =>
@@ -74,7 +75,18 @@ export function CatalogWhy({
         )}
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-5 py-3">
-        <Link to="/rules#match" onClick={onClose} className="t-link t-link--2">
+        <Link
+          to="/rules#match"
+          onClick={(e) => {
+            onClose()
+            // the dialog's own history.back() would abort a navigation made
+            // in the same tick, so a plain click goes once it has settled
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+            e.preventDefault()
+            afterBackEntry(() => navigate('/rules#match'))
+          }}
+          className="t-link t-link--2"
+        >
           {t('explain.rulesLink.match')}
         </Link>
         <Button onClick={onClose}>{t('common.close')}</Button>

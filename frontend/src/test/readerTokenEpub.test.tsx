@@ -91,3 +91,41 @@ describe('stale read-open token in an EPUB', () => {
     expect(opens).toBe(2)
   })
 })
+
+describe('contents of an EPUB', () => {
+  it('loads the chapter afresh, at its start, when the current one is tapped', async () => {
+    localStorage.setItem('viewer.hinted', '1')
+    const container = `<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`
+    const opf = `<package><metadata/><manifest><item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === 'HEAD'
+            ? new Response(null, { status: 200 })
+            : new Response(url.endsWith('container.xml') ? container : opf),
+        ),
+      ),
+    )
+    vi.spyOn(api, 'get').mockImplementation(
+      (url: string) =>
+        Promise.resolve(url.startsWith('/api/read/open') ? { kind: 'epub', base: '/api/read/b/t1/' } : []) as never,
+    )
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[`/view?server=0&path=${encodeURIComponent('/b/book.epub')}`]}>
+          <AudioProvider>
+            <Viewer />
+          </AudioProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByRole('button', { name: 'viewer.nextChapter' })
+    const before = document.querySelector('iframe')
+    expect(before).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'viewer.contents' }))
+    fireEvent.click(await screen.findByRole('button', { current: 'page' }))
+    await waitFor(() => expect(document.querySelector('iframe')).not.toBe(before))
+  })
+})

@@ -9,7 +9,7 @@ import { api, type RenamePair } from '../api'
 import { LocalPicker } from '../components/FileBrowser'
 import { PageFooter, WIDE_MQ } from '../components/PageActions'
 import Loading from '../components/Loading'
-import PathInput from '../components/PathInput'
+import PathInput, { trimSlashes } from '../components/PathInput'
 import RenameOptions, { type RenameRule } from '../components/RenameOptions'
 import { useLocalTargetLabel } from '../components/useTargetFolder'
 
@@ -59,6 +59,14 @@ export default function Rename() {
   }
 
   const caps = useProviders()
+
+  const commitDraft = (p: string) => {
+    setPath(trimSlashes(p.replace(/^\//, '')))
+    setDraft(null)
+  }
+  // a typed or picked folder the preview does not belong to yet: Apply would
+  // rename the old folder while the field names another
+  const draftPending = draft !== null && trimSlashes(draft.replace(/^\//, '')) !== path
 
   const hasRule = (rule.mode === 'template' && !!rule.template) || (rule.mode === 'regex' && !!rule.pattern)
   const renameable = (p: RenamePair) => !p.error && p.old !== p.new
@@ -150,19 +158,28 @@ export default function Rename() {
           </Panel>
         ) : (
           <Panel as="section" className="flex min-w-0 flex-col" aria-label={t('rename.folderSection')}>
-            <div className="flex items-stretch gap-2 p-2">
+            <form
+              className="flex items-stretch gap-2 p-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (draft !== null) commitDraft(draft)
+              }}
+            >
               <PathInput
                 value={draft ?? path}
                 onChange={setDraft}
-                onCommit={(p) => {
-                  setPath(p.replace(/^\//, ''))
-                  setDraft(null)
-                }}
+                onCommit={commitDraft}
                 fetchPath={(p) => `/api/browse/local?path=${encodeURIComponent(p)}`}
                 queryKey={['local']}
                 ariaLabel={t('rename.folder')}
               />
+              {draftPending && (
+                <Button type="submit" size="sm">
+                  {t('files.openPath')}
+                </Button>
+              )}
               <Button
+                type="button"
                 size="sm"
                 aria-expanded={browse}
                 aria-label={t('rename.browse')}
@@ -171,7 +188,7 @@ export default function Rename() {
               >
                 <FolderOpen aria-hidden size="1.2em" />
               </Button>
-            </div>
+            </form>
             {browse && (
               <div className="flex max-h-56 flex-col border-t border-border-subtle">
                 <LocalPicker path={path} onNavigate={setPath} />
@@ -271,7 +288,7 @@ export default function Rename() {
               <ActionBar aria-label={t('rename.apply')}>
                 <Button
                   variant="primary"
-                  disabled={picked.size === 0 || doApply.isPending || previewFor !== ruleKey}
+                  disabled={picked.size === 0 || doApply.isPending || previewFor !== ruleKey || draftPending}
                   onClick={() => doApply.mutate()}
                 >
                   {t('rename.apply')}

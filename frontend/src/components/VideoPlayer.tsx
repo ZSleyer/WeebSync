@@ -17,6 +17,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpLeft, Pause, PictureInPicture2, Play, X } from 'lucide-react'
 import { IconButton, useMediaQuery } from 'fluid-lycoris'
+import { useToast } from './toast'
 import { useAudio } from './AudioPlayer'
 import { WIDE_MQ } from './PageActions'
 import { playHref } from './playLinks'
@@ -376,6 +377,7 @@ export function VideoMini({ variant }: { variant: 'rail' | 'pill' }) {
   const v = useVideo()
   const wide = useMediaQuery(WIDE_MQ)
   const navigate = useNavigate()
+  const toast = useToast()
   const shown = !!v.item && !v.onPage && wide === (variant === 'rail')
   const slot = useRef<HTMLDivElement>(null)
   const { claim } = v
@@ -384,7 +386,11 @@ export function VideoMini({ variant }: { variant: 'rail' | 'pill' }) {
   const item = v.item
   const title = v.label.title || item.path.split('/').pop() || item.path
   const toggle = () => {
-    if (v.video.paused) v.video.play().catch(() => {})
+    if (v.video.paused)
+      v.video.play().catch((e) => {
+        // a pause or a new source in between only calls the request off
+        if ((e as Error)?.name !== 'AbortError') toast({ message: t('video.playFailed'), error: true })
+      })
     else v.video.pause()
   }
   return (

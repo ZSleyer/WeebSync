@@ -540,6 +540,8 @@ export function Paged({
   // back, when it is let go
   const drag = useRef<{ x: number; y: number; at: number; id: number; axis?: 'x' | 'y'; dx: number } | null>(null)
   const dragged = useRef(false)
+  // a turn is on its way out: a second swipe would read the same render's page
+  const turning = useRef(false)
   const place = (dx: number, moving: boolean) => {
     const el = track.current
     if (!el) return
@@ -548,7 +550,7 @@ export function Paged({
   }
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     dragged.current = false
-    if (e.pointerType === 'mouse' || scroll || ended || zoomed) return
+    if (e.pointerType === 'mouse' || scroll || zoomed || turning.current) return
     drag.current = { x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId, dx: 0 }
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -583,7 +585,9 @@ export function Paged({
       return out === 'right' ? right() : left()
     }
     place(out === 'right' ? -w : w, true)
+    turning.current = true
     setTimeout(() => {
+      turning.current = false
       if (out === 'right') right()
       else left()
       place(0, false)
@@ -1090,6 +1094,8 @@ function EpubView({
   const [font, setFont] = useStored<string>('viewer.bkFont', 'serif')
   const [toc, setToc] = useState(false)
   const [typo, setTypo] = useState(false)
+  // bumped to load the same chapter afresh, back at its start
+  const [restart, setRestart] = useState(0)
   // taps land in the chapter's frame, out of reach: the bars stay
   const setAutohide = useEffectEvent((on: boolean) => frame.setAutohide(on))
   useEffect(() => setAutohide(false), [])
@@ -1135,6 +1141,9 @@ function EpubView({
     theme: frame.theme,
     font: font === 'sans' ? 'sans' : 'serif',
   }
+  // keyed by the whole address: a new look in the same frame would push a
+  // history entry of its own, which the sheet's back handling cannot tell apart
+  const src = lookedUrl(bookUrl(base, ch[i].href), look)
   const sub = t('reader.chapterSub', { n: i + 1, count: ch.length })
   return (
     <>
@@ -1162,13 +1171,7 @@ function EpubView({
         </button>
       </FrameTools>
       <div className="ws-rd-book">
-        <iframe
-          key={ch[i].href}
-          title={labelOf(ch[i], i)}
-          src={lookedUrl(bookUrl(base, ch[i].href), look)}
-          sandbox=""
-          referrerPolicy="no-referrer"
-        />
+        <iframe key={`${src}#${restart}`} title={labelOf(ch[i], i)} src={src} sandbox="" referrerPolicy="no-referrer" />
       </div>
       <div className="ws-rd-bottom">
         <div className="ws-rd-sl">
@@ -1213,7 +1216,8 @@ function EpubView({
                   type="button"
                   aria-current={n === i ? 'page' : undefined}
                   onClick={() => {
-                    setAt(n)
+                    if (n === i) setRestart((x) => x + 1)
+                    else setAt(n)
                     setToc(false)
                   }}
                 >

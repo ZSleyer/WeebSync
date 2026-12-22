@@ -12,7 +12,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
-import { useBackEntry } from 'fluid-lycoris'
+import { afterBackEntry, useBackEntry } from 'fluid-lycoris'
 import { usePlayerMenuBack } from './playerMenuBack'
 import { attachHold, HOLD_RATE } from './playerHold'
 import HlsPlayer from 'hls.js'
@@ -129,12 +129,14 @@ const FIREFOX_ANDROID = /Android.*Firefox\//.test(navigator.userAgent)
 const NO_NATIVE_PIP = /Firefox\//.test(navigator.userAgent) && !FIREFOX_ANDROID
 // the attribute blocks our own request as well: lifted for the moment of
 // asking, set again if the browser says no (and once the window closes)
-async function askPip(v: HTMLVideoElement) {
+async function askPip(v: HTMLVideoElement): Promise<boolean> {
   v.disablePictureInPicture = false
   try {
     await v.requestPictureInPicture()
+    return true
   } catch {
     v.disablePictureInPicture = NO_NATIVE_PIP
+    return false
   }
 }
 // Chrome 134+ on the desktop floats a playing, audible video by itself when
@@ -625,13 +627,15 @@ function PlayerView({
   // the CSS fullscreen is a layer: back leaves it, not the page
   useBackEntry(() => setOwnFs(false), undefined, ownFs && onPage)
   usePlayerMenuBack()
+  const toast = useToast()
   const togglePip = async () => {
     const v = videoRef.current
     if (!v) return
     if (docPipApi()?.window) return closeDocPip()
     if (document.pictureInPictureElement) return void document.exitPictureInPicture().catch(() => {})
     if (docPipApi() && (await openDocPip())) return
-    await askPip(v)
+    // before the metadata is there the browser refuses, which looked like a dead button
+    if (!(await askPip(v))) toast({ message: t('player.pipFailed'), error: true })
   }
   // the mini player's switch is this one
   const { setPip } = shared
@@ -701,8 +705,16 @@ function PlayerView({
   const next = at >= 0 && at < episodes.length - 1 ? episodes[at + 1] : undefined
   // on the page the address follows the episode (the route hands it on);
   // in the mini player the episode changes in place
-  const goTo = (e: { path: string }) =>
-    onPage ? navigate(playHref(server, e.path), { replace: true }) : shared.start({ server, path: e.path })
+  const goTo = (e: { path: string }) => {
+    if (!onPage) return shared.start({ server, path: e.path })
+    const go = () => navigate(playHref(server, e.path), { replace: true })
+    if (!ownFs) return go()
+    // the own fullscreen holds a history entry of its own and the replace
+    // would swallow it, leaving Back on the episode before: give it up
+    // first. The next episode's player is a new one and starts without it
+    setOwnFs(false)
+    afterBackEntry(go)
+  }
   // switching episodes replaces the entry, so one step back always leaves the player
   const back = useBack(filesLink(server, parent))
   // the title the file belongs to, for the title row and the panel under the picture
@@ -806,7 +818,6 @@ function PlayerView({
   // 90 % of an episode counts as watched: the AniList list moves on by one,
   // never back and never past a gap. The write waits out the toast, whose
   // undo drops it before AniList hears of it
-  const toast = useToast()
   const tracked = data?.anilist
   useEffect(() => {
     const v = videoRef.current
@@ -824,7 +835,8 @@ function PlayerView({
     v.addEventListener('timeupdate', tick)
     return () => v.removeEventListener('timeupdate', tick)
   }, [tracked, toast, t])
-  const goNext = useEffectEvent(() => next && goTo(next))
+  // out of the effect's own tick: goTo may leave the own fullscreen first
+  const goNext = useEffectEvent(() => next && queueMicrotask(() => goTo(next)))
   useEffect(() => {
     if (nextIn === null) return
     if (nextIn <= 0) {
@@ -1396,7 +1408,7 @@ function PlayerView({
         serverId={server}
         conflict={conflict}
         onAccepted={() => info.refetch()}
-        onRejected={() => navigate(-1)}
+        onRejected={back}
       />,
     )
   if (!data)
@@ -1422,7 +1434,8 @@ function PlayerView({
   const rateLabel = (r: number) =>
     r === 1 ? t('player.rateNormal') : `${new Intl.NumberFormat(i18n.language).format(r)}×`
   const sizeLabel = (k: SubSize) => t(`player.subSize_${k}`)
-  const textSubs = data.subs.some((s) => !s.image)
+  // the size scales text subtitles only: pictures and "off" ignore it
+  const textSubs = !!subTrack && !subTrack.image
 
   return (
     <>

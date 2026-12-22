@@ -93,4 +93,19 @@ describe('Rename page on a phone', () => {
     fireEvent.click(apply)
     await waitFor(() => expect(qc.getQueryState(['catalog', 0, 'Other'])?.isInvalidated).toBe(true))
   })
+
+  it('holds Apply back while the field names a folder the preview is not for, and opens it on request', async () => {
+    const { router } = mount()
+    vi.spyOn(api, 'post').mockResolvedValue([{ old: 'a.mkv', new: 'b.mkv', error: '' }] as never)
+    const field = (await screen.findByRole('combobox', { name: 'rename.folder' })) as HTMLInputElement
+    const apply = await screen.findByRole('button', { name: 'rename.apply' }, { timeout: 3000 })
+    await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false), { timeout: 3000 })
+    // a trailing slash alone is not a different folder
+    fireEvent.change(field, { target: { value: 'Anime/Show/' } })
+    expect((apply as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.change(field, { target: { value: 'Anime/Show/Season 1/' } })
+    expect((apply as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'files.openPath' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?path=Anime%2FShow%2FSeason+1'))
+  })
 })

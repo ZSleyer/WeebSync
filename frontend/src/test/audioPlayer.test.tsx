@@ -66,4 +66,14 @@ describe('MiniPlayer', () => {
     expect(screen.queryByRole('region', { name: 'viewer.nowPlaying' })).toBeNull()
     localStorage.removeItem('viewer.repeat')
   })
+
+  it('plays the current track again when it is tapped in the folder list while paused', () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+    app()
+    fireEvent.click(screen.getByRole('button', { name: 'audio.open' }))
+    play.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: /01 Opening/ }))
+    expect(play).toHaveBeenCalled()
+    play.mockRestore()
+  })
 })

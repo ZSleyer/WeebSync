@@ -91,4 +91,22 @@ describe('reader', () => {
     expect(await screen.findByRole('dialog', { name: 'reader.pages' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /viewer\.pageOf/ })).toHaveLength(3)
   })
+
+  it('swipes back from the end-of-volume screen to the last page', async () => {
+    open()
+    const stage = await screen.findByRole('region', { name: 'a.jpg' })
+    fireEvent.keyDown(stage, { key: 'End' })
+    fireEvent.keyDown(stage, { key: 'ArrowRight' })
+    await screen.findByText('reader.endReached')
+    // jsdom has no layout and no media queries
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100)
+    const touch = { pointerType: 'touch', pointerId: 1 }
+    fireEvent.pointerDown(stage, { ...touch, clientX: 10, clientY: 50 })
+    fireEvent.pointerMove(stage, { ...touch, clientX: 90, clientY: 50 })
+    fireEvent.pointerUp(stage, { ...touch, clientX: 90, clientY: 50 })
+    await waitFor(() => expect(screen.getByText('viewer.pageOf:3/3')).toBeInTheDocument())
+    expect(screen.queryByText('reader.endReached')).toBeNull()
+    vi.unstubAllGlobals()
+  })
 })
