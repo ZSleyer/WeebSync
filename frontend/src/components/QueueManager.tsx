@@ -41,10 +41,11 @@ const STATUS_ICON: Record<Download['status'], LucideIcon> = {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trans, useTranslation } from 'react-i18next'
 import { flushSync } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useLeaveParams, useUrlState } from '../hooks/useUrlState'
 import {
   ActionBar,
+  afterBackEntry,
   Badge,
   Button,
   Count,
@@ -83,6 +84,7 @@ import { countdown } from '../countdown'
 import { useConfirm } from './confirm'
 import { useFailToast, useToast } from './toast'
 import { PageFooter, WIDE_MQ } from './PageActions'
+import { useTransfers } from './transfers'
 import { FsErrorNote, isFsErrorCode } from './FsErrorNote'
 import { useAuth, usePersistedQuery } from '../hooks'
 import { ProviderBadges } from './ProviderBadges'
@@ -175,6 +177,8 @@ const remaining = (t: Parameters<typeof countdown>[0], secs: number) =>
 export function QueueManager() {
   const { t } = useTranslation()
   const confirm = useConfirm()
+  const fail = useFailToast()
+  const toast = useToast()
   const qc = useQueryClient()
   const { data: user } = useAuth()
   const { data: downloads = [], isLoading } = useQuery<Download[]>({
@@ -185,7 +189,7 @@ export function QueueManager() {
   // the series behind a download, for the hero's line about it: the watch
   // list is what knows the year, the studio and the score. Persisted, so a
   // return to the page never waits on it.
-  const { open: openSeries } = useSeriesModal()
+  const openSeries = useOpenSeries()
   const { data: watches = [] } = usePersistedQuery<Watch[]>('watches', () => api.get('/api/watches'), {
     refetchInterval: () => 30_000,
   })
@@ -341,6 +345,15 @@ export function QueueManager() {
   // toolbar with only the actions that make sense there
   const activeSelected = activeIds.filter((id) => selected.has(id))
   const historySelected = historyIds.filter((id) => selected.has(id))
+  // the server acts only on rows in a fitting state (pause: running or
+  // queued, resume: paused, retry: failed or canceled): offer and send each
+  // action for those alone, or it affects nothing and says so to no one
+  const statusOf = new Map(downloads.map((d) => [d.id, d.status]))
+  const eligible = (ids: number[], ...sts: Download['status'][]) =>
+    ids.filter((id) => sts.includes(statusOf.get(id) as Download['status']))
+  const pauseIds = eligible(activeSelected, 'running', 'queued')
+  const resumeIds = eligible(activeSelected, 'paused')
+  const retryIds = eligible(historySelected, 'error', 'canceled')
   const allActiveSelected = activeIds.length > 0 && activeIds.every((id) => selected.has(id))
   const allHistorySelected = historyIds.length > 0 && historyIds.every((id) => selected.has(id))
   // native indeterminate state for the select-all boxes on partial selection
@@ -382,7 +395,12 @@ export function QueueManager() {
   })
   const bulk = useMutation({
     mutationFn: ({ a, ids }: { a: 'pause' | 'resume' | 'cancel' | 'delete'; ids?: number[] }) =>
-      api.post('/api/downloads/bulk', { action: a, ids: ids ?? [] }),
+      api.post<{ affected: number }>('/api/downloads/bulk', { action: a, ids: ids ?? [] }),
+    onSuccess: (res, { ids }) => {
+      // the server skips what is not in a state for the action
+      if (ids && res && res.affected < ids.length)
+        toast({ message: t('dash.bulkPartial', { done: res.affected, count: ids.length }) })
+    },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['downloads'] })
       setSelected(new Set())
@@ -396,7 +414,11 @@ export function QueueManager() {
     mutationFn: (ids: number[]) => api.post('/api/downloads/reorder', { ids }),
     // a poll already in flight would land the old order over the new one
     onMutate: () => qc.cancelQueries({ queryKey: ['downloads'], exact: true }),
-    onError: () => qc.invalidateQueries({ queryKey: ['downloads'] }),
+    onError: (err) => {
+      qc.invalidateQueries({ queryKey: ['downloads'] })
+      // the row snaps back; without a line it looked like a drag that did nothing
+      fail(err)
+    },
   })
   const moveQueued = (id: number, to: number, dragged: boolean) => {
     const ids = queuedIds.filter((x) => x !== id)
@@ -540,9 +562,9 @@ export function QueueManager() {
   // next transfer as much as the current one, so an admin has it here - except
   // on an idle phone, where the queue is one quiet line and the limit lives in
   // the settings
-  const queueTools = (many || (!!user?.isAdmin && (wide || activeAll.length > 0))) && (
+  const queueTools = (many || filtering || (!!user?.isAdmin && (wide || activeAll.length > 0))) && (
     <Toolbar className={wide ? 'mb-3' : 'mt-3'}>
-      {many && (
+      {(many || filtering) && (
         <>
           <input
             ref={activeAllRef}
@@ -638,7 +660,11 @@ export function QueueManager() {
                 <Trans
                   i18nKey="dash.idle"
                   components={{
-                    go: <Link to="/files" className="text-accent underline" />,
+                    go: (
+                      <SheetLink to="/files" className="text-accent underline">
+                        {null}
+                      </SheetLink>
+                    ),
                   }}
                 />
               </p>
@@ -731,12 +757,17 @@ export function QueueManager() {
               // utilities layer and would win over a plain sm:hidden
               wrapperClassName="sm:hidden!"
               aria-label={t('dash.filterStatus')}
-              value={statusFilter.size === 1 ? [...statusFilter][0] : ''}
+              value={statusFilter.size === 0 ? '' : statusFilter.size === 1 ? [...statusFilter][0] : 'multi'}
               onChange={(e) =>
                 setStatusFilter(e.target.value ? new Set([e.target.value as Download['status']]) : new Set())
               }
             >
               <option value="">{t('dash.filterAll')}</option>
+              {/* two chips chosen on a wide screen: show them, and "All" is
+                  a real change away from this */}
+              {statusFilter.size > 1 && (
+                <option value="multi">{[...statusFilter].map((st) => t(`status.${st}`)).join(', ')}</option>
+              )}
               {HISTORY_STATUSES.map((st) => (
                 <option key={st} value={st}>
                   {t(`status.${st}`)}
@@ -874,8 +905,12 @@ export function QueueManager() {
               bar sat at its foot with a screen's worth of nothing between it
               and the rows */
   const selectionFooter = selected.size > 0 && (
-    <div className={wide ? 'order-4 lg:col-start-1' : undefined}>
-      <PageFooter>
+    <div className={wide ? 'order-4 lg:col-start-1' : 'sticky -bottom-4 z-10 -mx-5 -mb-4 bg-bg-card pb-(--safe-b)'}>
+      {/* -bottom-4: a sticky box stops at the padding edge of its scroller, and
+          rows showed through the gap. The queue is inside the transfers sheet on
+          a phone, a modal: the shell's
+          footer is behind it and inert, so the bar sticks to the sheet's foot */}
+      <SelectionSlot wide={wide}>
         {/* one row on a phone, as a selection bar there: leave first,
                   then the count, the actions at the right end with their
                   icons alone (named for screen readers); words from sm on */}
@@ -894,26 +929,30 @@ export function QueueManager() {
           </Badge>
           {activeSelected.length > 0 && (
             <>
-              <Button
-                aria-label={t('dash.pause')}
-                title={t('dash.pause')}
-                size="sm"
-                disabled={bulk.isPending}
-                onClick={() => bulk.mutate({ a: 'pause', ids: activeSelected })}
-              >
-                <Pause aria-hidden size="1em" className="inline align-[-0.125em] sm:mr-1" />
-                <span className="max-sm:sr-only">{t('dash.pause')}</span>
-              </Button>
-              <Button
-                aria-label={t('dash.resume')}
-                title={t('dash.resume')}
-                size="sm"
-                disabled={bulk.isPending}
-                onClick={() => bulk.mutate({ a: 'resume', ids: activeSelected })}
-              >
-                <Play aria-hidden size="1em" className="inline align-[-0.125em] sm:mr-1" />
-                <span className="max-sm:sr-only">{t('dash.resume')}</span>
-              </Button>
+              {pauseIds.length > 0 && (
+                <Button
+                  aria-label={t('dash.pause')}
+                  title={t('dash.pause')}
+                  size="sm"
+                  disabled={bulk.isPending}
+                  onClick={() => bulk.mutate({ a: 'pause', ids: pauseIds })}
+                >
+                  <Pause aria-hidden size="1em" className="inline align-[-0.125em] sm:mr-1" />
+                  <span className="max-sm:sr-only">{t('dash.pause')}</span>
+                </Button>
+              )}
+              {resumeIds.length > 0 && (
+                <Button
+                  aria-label={t('dash.resume')}
+                  title={t('dash.resume')}
+                  size="sm"
+                  disabled={bulk.isPending}
+                  onClick={() => bulk.mutate({ a: 'resume', ids: resumeIds })}
+                >
+                  <Play aria-hidden size="1em" className="inline align-[-0.125em] sm:mr-1" />
+                  <span className="max-sm:sr-only">{t('dash.resume')}</span>
+                </Button>
+              )}
               <Button
                 aria-label={t('dash.cancel')}
                 title={t('dash.cancel')}
@@ -929,16 +968,18 @@ export function QueueManager() {
           )}
           {historySelected.length > 0 && (
             <>
-              <Button
-                aria-label={t('dash.retry')}
-                title={t('dash.retry')}
-                size="sm"
-                disabled={bulk.isPending}
-                onClick={() => bulk.mutate({ a: 'resume', ids: historySelected })}
-              >
-                <RotateCcw aria-hidden size="1em" className="inline align-[-0.125em] sm:mr-1" />
-                <span className="max-sm:sr-only">{t('dash.retry')}</span>
-              </Button>
+              {retryIds.length > 0 && (
+                <Button
+                  aria-label={t('dash.retry')}
+                  title={t('dash.retry')}
+                  size="sm"
+                  disabled={bulk.isPending}
+                  onClick={() => bulk.mutate({ a: 'resume', ids: retryIds })}
+                >
+                  <RotateCcw aria-hidden size="1em" className="inline align-[-0.125em] sm:mr-1" />
+                  <span className="max-sm:sr-only">{t('dash.retry')}</span>
+                </Button>
+              )}
               <Button
                 aria-label={t('dash.removeSelected')}
                 title={t('dash.removeSelected')}
@@ -953,7 +994,7 @@ export function QueueManager() {
             </>
           )}
         </ActionBar>
-      </PageFooter>
+      </SelectionSlot>
     </div>
   )
 
@@ -1116,6 +1157,69 @@ const softBreak = (text: string) =>
     </span>
   ))
 
+// On a phone the queue sits in the transfers sheet, a modal: whatever it
+// opens or navigates to would happen behind the sheet. Close the sheet first
+// and go on once its history step has landed, as the action sheet does. On a
+// desktop the panel is not modal and stays.
+function useSheetExit() {
+  const { close } = useTransfers()
+  const wide = useMediaQuery(WIDE_MQ)
+  const inSheet = !wide && !!close
+  return {
+    inSheet,
+    leave: (fn: () => void) => {
+      if (!inSheet) return fn()
+      close?.()
+      afterBackEntry(fn)
+    },
+  }
+}
+
+// a series to open from the queue, leaving the sheet first on a phone
+function useOpenSeries() {
+  const { open } = useSeriesModal()
+  const { leave } = useSheetExit()
+  return (target: Parameters<typeof open>[0]) => leave(() => open(target))
+}
+
+// a link out of the queue, leaving the sheet first on a phone
+function SheetLink({
+  to,
+  className,
+  title,
+  children,
+}: {
+  to: string
+  className?: string
+  title?: string
+  children: ReactNode
+}) {
+  const navigate = useNavigate()
+  const { inSheet, leave } = useSheetExit()
+  return (
+    <Link
+      to={to}
+      className={className}
+      title={title}
+      onClick={(e) => {
+        if (!inSheet || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        leave(() => navigate(to))
+      }}
+    >
+      {children}
+    </Link>
+  )
+}
+
+// The selection bar's place: the shell's footer where the queue is a page
+// section, in flow where it sits in the transfers sheet or panel.
+function SelectionSlot({ wide, children }: { wide: boolean; children: ReactNode }) {
+  const { close } = useTransfers()
+  if (!wide && close) return <>{children}</>
+  return <PageFooter>{children}</PageFooter>
+}
+
 // PathLink is a path as its segments: the folders on the way in the muted
 // ink, the folder itself in the accent, a break only at a slash. A path in
 // one underlined run broke mid-word and read as one long unknown string.
@@ -1123,7 +1227,7 @@ function PathLink({ path, to }: { path: string; to: string }) {
   const parts = path.split('/').filter(Boolean)
   const last = parts.length - 1
   return (
-    <Link to={to} className="break-words font-mono text-t-muted hover:underline" title={path}>
+    <SheetLink to={to} className="break-words font-mono text-t-muted hover:underline" title={path}>
       {path.startsWith('/') && '/'}
       {parts.map((seg, i) => (
         <span key={i}>
@@ -1135,7 +1239,7 @@ function PathLink({ path, to }: { path: string; to: string }) {
           <span className={i === last ? 'text-accent' : undefined}>{seg}</span>
         </span>
       ))}
-    </Link>
+    </SheetLink>
   )
 }
 
@@ -1221,10 +1325,10 @@ function DownloadDetails({ d, meta }: { d: Download; meta?: DownloadMeta }) {
               catalog link leads first and in the accent tone: it stays inside
               the app, the provider pages behind it all leave it */}
           <dd className="flex flex-wrap items-center gap-1.5">
-            <Link to={remoteLink(showFolder)} className="t-label t-label--accent">
+            <SheetLink to={remoteLink(showFolder)} className="t-label t-label--accent">
               <FolderOpen aria-hidden size="1em" />
               {t('dash.openShow')}
-            </Link>
+            </SheetLink>
             {group?.providers && group.providers.length > 0 && (
               <ProviderBadges providers={group.providers} links={group.links} />
             )}
@@ -1270,7 +1374,7 @@ function DownloadRow({
   // which only the watch behind the folder knows
   const watch = group?.watchId ? watches.find((w) => w.id === group.watchId) : undefined
   const media = variant === 'hero' ? watch?.media : undefined
-  const { open: openSeries } = useSeriesModal()
+  const openSeries = useOpenSeries()
   const about = media
     ? [media.seasonYear || null, media.studios?.[0], media.averageScore ? `${media.averageScore} %` : null]
         .filter(Boolean)

@@ -35,6 +35,8 @@ const dl = (id: number, status: Download['status'], size: number, transferred: n
     userId: 1,
   }) as Download
 
+const railCtx: Transfers = { open: () => {}, shown: true }
+
 // the opener the pill reaches; each test sets its own
 const transfers: Transfers = { open: () => {}, shown: false }
 
@@ -70,6 +72,29 @@ describe('LiveActivity', () => {
     const pill = screen.getByRole('button')
     fireEvent.click(pill)
     expect(open).toHaveBeenCalledWith(pill)
+  })
+
+  it('closes the open panel when the rail block is pressed again', () => {
+    const close = vi.fn()
+    const open = vi.fn()
+    vi.spyOn(api, 'get').mockImplementation(() => new Promise(() => {}))
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+    qc.setQueryData(['downloads'], [dl(1, 'running', 100, 50, 10)])
+    Object.assign(railCtx, { open, close })
+    render(
+      <QueryClientProvider client={qc}>
+        <TransfersCtx.Provider value={railCtx}>
+          <MemoryRouter>
+            <LiveProvider>
+              <LiveActivity variant="rail" />
+            </LiveProvider>
+          </MemoryRouter>
+        </TransfersCtx.Provider>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button'))
+    expect(close).toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('fills the ring with the bytes of the whole queue and counts it', () => {

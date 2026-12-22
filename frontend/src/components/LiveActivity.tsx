@@ -149,6 +149,8 @@ export function LiveActivity({ variant }: { variant: 'pill' | 'rail' }) {
           if (series) series()
           else transfers.open(e.currentTarget)
         } else if (paused) void resume()
+        // the rail's block is a toggle (aria-expanded): a second press closes the panel
+        else if (variant === 'rail' && transfers.shown && transfers.close) transfers.close()
         else transfers.open(e.currentTarget)
       }}
       className={`t-live t-live--${variant}`}

@@ -6,6 +6,8 @@ import { createContext, useContext } from 'react'
 export interface Transfers {
   /** opens the transfers; `from` is what they grow out of (the live pill) */
   open: (from?: HTMLElement | null) => void
+  /** closes the panel again, for an opener that is a toggle */
+  close?: () => void
   /** whether the sheet or panel is up, for the opener's aria-expanded */
   shown: boolean
 }

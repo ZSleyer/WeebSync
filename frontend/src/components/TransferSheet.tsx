@@ -31,6 +31,7 @@ export function TransfersProvider({ children, panel }: { children: ReactNode; pa
         if (!wide && el) void morphTransition(el, () => flushSync(() => setShown(true)), false, true)
         else setShown(true)
       },
+      close: () => setShown(false),
       shown,
     }),
     [wide, shown],

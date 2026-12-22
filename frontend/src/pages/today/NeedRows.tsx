@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -8,7 +8,7 @@ import { api, type Download, type DownloadMeta, type ServerInfo, type Watch } fr
 import ActionMenu from '../../components/ActionMenu'
 import FtpsMigrateDialog from '../../components/FtpsMigrate'
 import type { SheetAction } from '../../components/ActionSheet'
-import { filesLink } from '../../components/playLinks'
+import { filesLink, watchFolder } from '../../components/playLinks'
 import { useSeriesModal } from '../../components/SeriesModal'
 import { useToast } from '../../components/toast'
 import { useAuth, useNow } from '../../hooks'
@@ -20,6 +20,29 @@ import { seriesTarget } from './shared'
 // hide and its undo, and the actions behind each kind of row.
 
 const TAUGHT_KEY = 'weebsync.today.taught'
+
+// What the needs lists share. The Today section and the full page each run a
+// list, so the rows waiting on their toast (`gone`) and the hidden prints live
+// here: a row that left on one list stays away on the other, and the commit
+// that runs when the first one unmounts still lands in the shared set.
+let goneKeys: ReadonlySet<string> = new Set()
+let hiddenPrints: Set<string> | null = null
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+const subscribe = (l: () => void) => {
+  // the first list re-reads the storage: another tab may have hidden rows since
+  if (listeners.size === 0) hiddenPrints = null
+  listeners.add(l)
+  return () => void listeners.delete(l)
+}
+const getGone = () => goneKeys
+const getHidden = () => (hiddenPrints ??= hiddenNeeds())
+const editGone = (edit: (g: Set<string>) => void) => {
+  const next = new Set(goneKeys)
+  edit(next)
+  goneKeys = next
+  emit()
+}
 
 const still = () =>
   document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -313,9 +336,9 @@ export function useNeedList({ downloads, meta, watches, detected, plexToken, med
     staleTime: 60_000,
   })
   const serverNames = Object.fromEntries(servers.map((x) => [x.id, x.name]))
-  const [hidden, setHidden] = useState(hiddenNeeds)
+  const hidden = useSyncExternalStore(subscribe, getHidden)
   // rows that left and wait for their toast to run out
-  const [gone, setGone] = useState<Set<string>>(new Set())
+  const gone = useSyncExternalStore(subscribe, getGone)
   const ftpServers = servers.filter((x) => x.protocol === 'ftp')
   const [migrating, setMigrating] = useState<ServerInfo | null>(null)
   const all = buildNeeds(t, {
@@ -368,14 +391,9 @@ export function useNeedList({ downloads, meta, watches, detected, plexToken, med
     onSettled: () => qc.invalidateQueries({ queryKey: ['downloads'] }),
   })
 
-  const unGone = (n: Need) =>
-    setGone((g) => {
-      const next = new Set(g)
-      next.delete(n.key)
-      return next
-    })
+  const unGone = (n: Need) => editGone((g) => void g.delete(n.key))
   const leave = (n: Need, message: string, commit: () => void | Promise<unknown>) => {
-    setGone((g) => new Set(g).add(n.key))
+    editGone((g) => void g.add(n.key))
     toast({ message, undo: () => unGone(n), commit })
   }
   // a group's key outlives its members, so the row may only come back (for a
@@ -392,7 +410,12 @@ export function useNeedList({ downloads, meta, watches, detected, plexToken, med
   const retry = (n: Need) => {
     const count = n.group?.length ?? 1
     leaveFailed(n, count > 1 ? t('today.retriedMany', { count }) : t('today.retried', { what: n.title }), (ds) =>
-      resume.mutateAsync(ds),
+      resume.mutateAsync(ds).then((res) => {
+        // the server skips what is no longer failed: say so instead of a silent shortfall
+        const done = (res as { affected?: number } | undefined)?.affected
+        if (ds.length > 1 && typeof done === 'number' && done < ds.length)
+          toast({ message: t('dash.bulkPartial', { done, count: ds.length }) })
+      }),
     )
   }
   const remove = (n: Need) =>
@@ -410,9 +433,10 @@ export function useNeedList({ downloads, meta, watches, detected, plexToken, med
     }
     if (n.why && n.watch) {
       const w = n.watch
-      if (w.attention?.[0] === 'unsorted' && w.localPath) navigate(filesLink(0, w.localPath))
+      if (w.attention?.[0] === 'unsorted' && w.localPath) navigate(filesLink(0, watchFolder(w)))
       else if (w.media) open(seriesTarget(w))
-      else navigate('/watches?filter=attention')
+      // the "gaps" filter hides a watch whose check failed; "all" lists it
+      else navigate('/watches?filter=all')
       return
     }
     if (n.kind === 'failed') {
@@ -428,13 +452,14 @@ export function useNeedList({ downloads, meta, watches, detected, plexToken, med
     n.kind === 'failed'
       ? remove(n)
       : leave(n, t('today.hidden'), () => {
-          setHidden((h) => {
-            const next = new Set(h).add(n.print)
-            // a plain-FTP row only steps aside for this tab: the server stays broken
-            if (sessionOnly(n)) hideForSession(n.print)
-            else saveHidden(next, all)
-            return next
-          })
+          // outside any state updater: this runs when the toast runs out, which
+          // can be after the list unmounted, and an updater would be dropped
+          const next = new Set(getHidden()).add(n.print)
+          // a plain-FTP row only steps aside for this tab: the server stays broken
+          if (sessionOnly(n)) hideForSession(n.print)
+          else saveHidden(next, all)
+          hiddenPrints = next
+          emit()
           // `hidden` holds the row from here on, by its reason; `gone` must let
           // go of the key or the row stays away when the reason changes
           unGone(n)
