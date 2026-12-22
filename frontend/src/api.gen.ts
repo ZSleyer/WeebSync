@@ -31,9 +31,6 @@ export interface Schemas {
     month: number
     year: number
   }
-  /**
-   * Entry is null when the title is not on the list
-   */
   'anilist.ListEntryDetail': {
     completedAt: Schemas['anilist.ListDate']
     id: number
@@ -51,9 +48,6 @@ export interface Schemas {
      */
     updatedAt: number
   }
-  /**
-   * Media is the resolved provider record behind the unit, for a detail view
-   */
   'anilist.Media': {
     /**
      * AiringSchedule is every not-yet-aired episode AniList has dated ahead
@@ -286,9 +280,6 @@ export interface Schemas {
     remoteAt?: number
     remoteEst?: boolean
   }
-  /**
-   * Allow: the write switches, off until the user turns them on
-   */
   'api.AnilistPermissions': {
     /**
      * List: status, progress, score and removal of list entries, and the
@@ -472,10 +463,6 @@ export interface Schemas {
      */
     ids: number[]
   }
-  /**
-   * DubProgress: a dub the older files carry and the newer ones lack, read
-   * from the names or the releases they came from; nil when there is none.
-   */
   'api.DubProgress': {
     /**
      * forecast of Next's dub; 0 = no date known
@@ -593,9 +580,6 @@ export interface Schemas {
   'api.EmailPrefsUpdateResponse': {
     enabled: string[]
   }
-  /**
-   * first episode after the last dubbed one
-   */
   'api.EpRef': {
     e: number
     s: number
@@ -748,10 +732,6 @@ export interface Schemas {
     resRank: number
     season: number
   }
-  /**
-   * Local: what the folder holds on disk. Only set for the local catalog,
-   * where the question is "what do I have", not "what can I fetch".
-   */
   'api.LocalStat': {
     /**
      * total size
@@ -856,9 +836,6 @@ export interface Schemas {
   'api.OkResponse': {
     status: string
   }
-  /**
-   * Anilist is per user, set on the answer, never on the cached info
-   */
   'api.PlayAnilist': {
     episode: number
     mediaId: number
@@ -1201,9 +1178,6 @@ export interface Schemas {
      */
     watchlistError?: "unauthorized" | "unavailable"
   }
-  /**
-   * incomplete (missing unit): where a one-off sync creates the season/movie folder
-   */
   'api.SyncPlan': {
     /**
      * base dir to sync into
@@ -1400,9 +1374,6 @@ export interface Schemas {
      */
     why?: string
   }
-  /**
-   * best LOCAL copy
-   */
   'api.UpgradeVariant': {
     dub: string[]
     folder: string
@@ -1954,10 +1925,6 @@ export interface Schemas {
     title: string
     updatedAt: string
   }
-  /**
-   * Intent, when a classifier already recognised the request, skips the
-   * model: the server runs that intent's fixed chain. Untrusted input.
-   */
   'api.aiIntent': {
     kind: "list_syncs" | "have" | "add_sync" | "season_new" | "other"
     title?: string
@@ -2155,10 +2122,6 @@ export interface Schemas {
      */
     url: string
   }
-  /**
-   * Focus is where the banner's detail lies, for the page to pick the
-   * slice its box shows; absent until the server has read the picture
-   */
   'api.bannerFocus': {
     cols: number[]
     h: number
@@ -2453,9 +2416,6 @@ export interface Schemas {
     vetoed?: boolean
     year?: number
   }
-  /**
-   * nil: never matched
-   */
   'api.explainChosen': {
     manual: boolean
     /**
@@ -2512,9 +2472,6 @@ export interface Schemas {
     encoder: "nvenc" | "vaapi"
     params: Schemas['api.hwParams']
   }
-  /**
-   * absent until probed
-   */
   'api.hwChoice': {
     device?: string
     encoder: "nvenc" | "vaapi" | "software"
@@ -2600,9 +2557,6 @@ export interface Schemas {
   'api.jobStartedResponse': {
     status: string
   }
-  /**
-   * parsed old weebsync.config.json
-   */
   'api.legacyConfig': {
     autoSyncIntervalInMinutes: number | null
     debugFileNames: boolean | null
@@ -2630,9 +2584,6 @@ export interface Schemas {
   'api.logLevelRequest': {
     level: string
   }
-  /**
-   * how the folder's direct subfolders ended up in the catalogue
-   */
   'api.markTitles': {
     matched: {
       anilist: number
@@ -2649,19 +2600,12 @@ export interface Schemas {
     pending: number
     total: number
   }
-  /**
-   * Hint: a suggestion from TMDB for a folder AniList found nothing for.
-   * Not a match: the user confirms it through the match endpoint or drops it.
-   */
   'api.matchHint': {
     mediaId: number
     source: "tmdb:tv" | "tmdb:movie" | "tvdb" | "tvdb:movie"
     title: string
     year?: number
   }
-  /**
-   * MatchRouting: which providers matching asks, and in which order (see match_routing.go)
-   */
   'api.matchRouting': {
     animeMovie: Schemas['api.routeEntry'][]
     animeSeries: Schemas['api.routeEntry'][]
@@ -2854,12 +2798,6 @@ export interface Schemas {
     configured: boolean
     suggestions: Schemas['api.plexSuggestion'][]
   }
-  /**
-   * Probed: how the languages above were established - 0 nothing measured yet,
-   * 1 read from the container streams, 2 measuring was attempted and the
-   * container would not answer. The card shows this so a disputed suggestion
-   * can be judged without reading the log.
-   */
   'api.probeState': 0 | 1 | 2
   'api.pushSubInput': {
     endpoint: string
@@ -3181,9 +3119,6 @@ export interface Schemas {
     rootPath: string
     username: string
   }
-  /**
-   * server to create (protocol/port/password confirmed by the user)
-   */
   'api.serverInput': {
     color: string
     host: string
@@ -3439,10 +3374,6 @@ export interface Schemas {
     gid: number
     uid: number
   }
-  /**
-   * Disk is the download root's filesystem, kept for consumers that read
-   * one value; Disks is every filesystem the library spans, the root first
-   */
   'api.statusDisk': {
     freeBytes: number
     path: string
@@ -3748,10 +3679,6 @@ export interface Schemas {
     replaced?: string
     size: number
   }
-  /**
-   * Lang is the language step: what the file carries and what the watch
-   * asked for. Absent when neither is known.
-   */
   'api.watchLastLang': {
     /**
      * Dub and Sub are the audio and subtitle languages as app language codes

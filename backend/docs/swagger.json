@@ -87,7 +87,6 @@
                 "type": "object"
             },
             "anilist.ListEntryDetail": {
-                "description": "Entry is null when the title is not on the list",
                 "properties": {
                     "completedAt": {
                         "$ref": "#/components/schemas/anilist.ListDate"
@@ -137,7 +136,6 @@
                 "type": "object"
             },
             "anilist.Media": {
-                "description": "Media is the resolved provider record behind the unit, for a detail view",
                 "properties": {
                     "airingSchedule": {
                         "description": "AiringSchedule is every not-yet-aired episode AniList has dated ahead\n(usually the whole current cour), for the multi-week calendar view.",
@@ -625,7 +623,6 @@
                 "type": "object"
             },
             "api.AnilistPermissions": {
-                "description": "Allow: the write switches, off until the user turns them on",
                 "properties": {
                     "list": {
                         "description": "List: status, progress, score and removal of list entries, and the\nwatched-episode step from the suggestions page and the player",
@@ -1027,7 +1024,6 @@
                 "type": "object"
             },
             "api.DubProgress": {
-                "description": "DubProgress: a dub the older files carry and the newer ones lack, read\nfrom the names or the releases they came from; nil when there is none.",
                 "properties": {
                     "expectedAt": {
                         "description": "forecast of Next's dub; 0 = no date known",
@@ -1310,7 +1306,6 @@
                 "type": "object"
             },
             "api.EpRef": {
-                "description": "first episode after the last dubbed one",
                 "properties": {
                     "e": {
                         "type": "integer"
@@ -1725,7 +1720,6 @@
                 "type": "object"
             },
             "api.LocalStat": {
-                "description": "Local: what the folder holds on disk. Only set for the local catalog,\nwhere the question is \"what do I have\", not \"what can I fetch\".",
                 "properties": {
                     "bytes": {
                         "description": "total size",
@@ -1983,7 +1977,6 @@
                 "type": "object"
             },
             "api.PlayAnilist": {
-                "description": "Anilist is per user, set on the answer, never on the cached info",
                 "properties": {
                     "episode": {
                         "type": "integer"
@@ -2885,7 +2878,6 @@
                 "type": "object"
             },
             "api.SyncPlan": {
-                "description": "incomplete (missing unit): where a one-off sync creates the season/movie folder",
                 "properties": {
                     "localPath": {
                         "description": "base dir to sync into",
@@ -3224,7 +3216,6 @@
                 "type": "object"
             },
             "api.UpgradeVariant": {
-                "description": "best LOCAL copy",
                 "properties": {
                     "dub": {
                         "items": {
@@ -4414,7 +4405,6 @@
                 "type": "object"
             },
             "api.aiIntent": {
-                "description": "Intent, when a classifier already recognised the request, skips the\nmodel: the server runs that intent's fixed chain. Untrusted input.",
                 "properties": {
                     "kind": {
                         "enum": [
@@ -4935,7 +4925,6 @@
                 "type": "object"
             },
             "api.bannerFocus": {
-                "description": "Focus is where the banner's detail lies, for the page to pick the\nslice its box shows; absent until the server has read the picture",
                 "properties": {
                     "cols": {
                         "items": {
@@ -5541,7 +5530,6 @@
                 "type": "object"
             },
             "api.explainChosen": {
-                "description": "nil: never matched",
                 "properties": {
                     "manual": {
                         "type": "boolean"
@@ -5678,7 +5666,6 @@
                 "type": "object"
             },
             "api.hwChoice": {
-                "description": "absent until probed",
                 "properties": {
                     "device": {
                         "type": "string"
@@ -5889,7 +5876,6 @@
                 "type": "object"
             },
             "api.legacyConfig": {
-                "description": "parsed old weebsync.config.json",
                 "properties": {
                     "autoSyncIntervalInMinutes": {
                         "type": [
@@ -6004,7 +5990,6 @@
                 "type": "object"
             },
             "api.markTitles": {
-                "description": "how the folder's direct subfolders ended up in the catalogue",
                 "properties": {
                     "matched": {
                         "properties": {
@@ -6046,7 +6031,6 @@
                 "type": "object"
             },
             "api.matchHint": {
-                "description": "Hint: a suggestion from TMDB for a folder AniList found nothing for.\nNot a match: the user confirms it through the match endpoint or drops it.",
                 "properties": {
                     "mediaId": {
                         "type": "integer"
@@ -6075,7 +6059,6 @@
                 "type": "object"
             },
             "api.matchRouting": {
-                "description": "MatchRouting: which providers matching asks, and in which order (see match_routing.go)",
                 "properties": {
                     "animeMovie": {
                         "items": {
@@ -6602,7 +6585,6 @@
                 "type": "object"
             },
             "api.probeState": {
-                "description": "Probed: how the languages above were established - 0 nothing measured yet,\n1 read from the container streams, 2 measuring was attempted and the\ncontainer would not answer. The card shows this so a disputed suggestion\ncan be judged without reading the log.",
                 "enum": [
                     0,
                     1,
@@ -7284,7 +7266,6 @@
                 "type": "object"
             },
             "api.serverInput": {
-                "description": "server to create (protocol/port/password confirmed by the user)",
                 "properties": {
                     "color": {
                         "type": "string"
@@ -7772,7 +7753,6 @@
                 "type": "object"
             },
             "api.statusDisk": {
-                "description": "Disk is the download root's filesystem, kept for consumers that read\none value; Disks is every filesystem the library spans, the root first",
                 "properties": {
                     "freeBytes": {
                         "type": "integer"
@@ -8442,7 +8422,6 @@
                 "type": "object"
             },
             "api.watchLastLang": {
-                "description": "Lang is the language step: what the file carries and what the watch\nasked for. Absent when neither is known.",
                 "properties": {
                     "dub": {
                         "description": "Dub and Sub are the audio and subtitle languages as app language codes\n(\"Ger\", \"Jap\").",
@@ -9022,16 +9001,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.dataResetRequest",
-                                        "description": "reset options",
-                                        "summary": "request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.dataResetRequest",
+                                "description": "reset options",
+                                "summary": "request"
                             }
                         }
                     },
@@ -9513,16 +9485,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.JobPauseRequest",
-                                        "description": "Family and desired state",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.JobPauseRequest",
+                                "description": "Family and desired state",
+                                "summary": "body"
                             }
                         }
                     },
@@ -9769,16 +9734,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.logLevelRequest",
-                                        "description": "log level",
-                                        "summary": "request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.logLevelRequest",
+                                "description": "log level",
+                                "summary": "request"
                             }
                         }
                     },
@@ -10151,16 +10109,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.adminTTLRequest",
-                                        "description": "TTL overrides in hours; keys left out keep their value",
-                                        "summary": "request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.adminTTLRequest",
+                                "description": "TTL overrides in hours; keys left out keep their value",
+                                "summary": "request"
                             }
                         }
                     },
@@ -10247,16 +10198,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.aiChatRequest",
-                                        "description": "conversation so far",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.aiChatRequest",
+                                "description": "conversation so far",
+                                "summary": "body"
                             }
                         }
                     },
@@ -10358,16 +10302,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.aiChatBody",
-                                        "description": "title and turns",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.aiChatBody",
+                                "description": "title and turns",
+                                "summary": "body"
                             }
                         }
                     },
@@ -10552,16 +10489,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.aiChatBody",
-                                        "description": "title and turns",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.aiChatBody",
+                                "description": "title and turns",
+                                "summary": "body"
                             }
                         }
                     },
@@ -10700,16 +10630,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.aiSteerRequest",
-                                        "description": "the follow-up",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.aiSteerRequest",
+                                "description": "the follow-up",
+                                "summary": "body"
                             }
                         }
                     },
@@ -11043,16 +10966,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.anilistEntryRequest",
-                                        "description": "Fields to change",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.anilistEntryRequest",
+                                "description": "Fields to change",
+                                "summary": "body"
                             }
                         }
                     },
@@ -11119,16 +11035,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.anilistLikeRequest",
-                                        "description": "What to like",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.anilistLikeRequest",
+                                "description": "What to like",
+                                "summary": "body"
                             }
                         }
                     },
@@ -11308,16 +11217,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.anilistPermissionsRequest",
-                                        "description": "Switches to change",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.anilistPermissionsRequest",
+                                "description": "Switches to change",
+                                "summary": "body"
                             }
                         }
                     },
@@ -11374,16 +11276,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.anilistProgressRequest",
-                                        "description": "Media id and watched-episode count",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.anilistProgressRequest",
+                                "description": "Media id and watched-episode count",
+                                "summary": "body"
                             }
                         }
                     },
@@ -11660,16 +11555,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.anilistReplyRequest",
-                                        "description": "The reply",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.anilistReplyRequest",
+                                "description": "The reply",
+                                "summary": "body"
                             }
                         }
                     },
@@ -11746,16 +11634,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.anilistTokenRequest",
-                                        "description": "AniList access token",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.anilistTokenRequest",
+                                "description": "AniList access token",
+                                "summary": "body"
                             }
                         }
                     },
@@ -11903,16 +11784,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.EmailPrefsUpdateRequest",
-                                        "description": "Categories to enable",
-                                        "summary": "prefs"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.EmailPrefsUpdateRequest",
+                                "description": "Categories to enable",
+                                "summary": "prefs"
                             }
                         }
                     },
@@ -11979,16 +11853,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.passwordForgot",
-                                        "description": "account email",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.passwordForgot",
+                                "description": "account email",
+                                "summary": "body"
                             }
                         }
                     },
@@ -12133,16 +12000,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.credentials",
-                                        "description": "Credentials",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.credentials",
+                                "description": "Credentials",
+                                "summary": "body"
                             }
                         }
                     },
@@ -12302,16 +12162,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.LogoutRequest",
-                                        "description": "push endpoint to drop",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.LogoutRequest",
+                                "description": "push endpoint to drop",
+                                "summary": "body"
                             }
                         }
                     },
@@ -12400,16 +12253,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.NotifyPrefsUpdateRequest",
-                                        "description": "Push categories and frequency",
-                                        "summary": "prefs"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.NotifyPrefsUpdateRequest",
+                                "description": "Push categories and frequency",
+                                "summary": "prefs"
                             }
                         }
                     },
@@ -12544,16 +12390,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.passwordChange",
-                                        "description": "current and new password",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.passwordChange",
+                                "description": "current and new password",
+                                "summary": "body"
                             }
                         }
                     },
@@ -12782,16 +12621,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.credentials",
-                                        "description": "Credentials",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.credentials",
+                                "description": "Credentials",
+                                "summary": "body"
                             }
                         }
                     },
@@ -12883,16 +12715,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.passwordReset",
-                                        "description": "token and new password",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.passwordReset",
+                                "description": "token and new password",
+                                "summary": "body"
                             }
                         }
                     },
@@ -13239,16 +13064,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.TipDismissRequest",
-                                        "description": "Hint to dismiss",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.TipDismissRequest",
+                                "description": "Hint to dismiss",
+                                "summary": "body"
                             }
                         }
                     },
@@ -13525,16 +13343,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.reauthRequest",
-                                        "description": "the account's password",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.reauthRequest",
+                                "description": "the account's password",
+                                "summary": "body"
                             }
                         }
                     },
@@ -13643,16 +13454,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.UpgradeDims",
-                                        "description": "Enabled axes",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.UpgradeDims",
+                                "description": "Enabled axes",
+                                "summary": "body"
                             }
                         }
                     },
@@ -13821,16 +13625,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.WatchDefaults",
-                                        "description": "defaults",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.WatchDefaults",
+                                "description": "defaults",
+                                "summary": "body"
                             }
                         }
                     },
@@ -14578,16 +14375,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.DeleteLocalRequest",
-                                        "description": "Entry path and recursive flag",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.DeleteLocalRequest",
+                                "description": "Entry path and recursive flag",
+                                "summary": "body"
                             }
                         }
                     },
@@ -14731,16 +14521,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.MkdirLocalRequest",
-                                        "description": "Directory path relative to the download root",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.MkdirLocalRequest",
+                                "description": "Directory path relative to the download root",
+                                "summary": "body"
                             }
                         }
                     },
@@ -14807,16 +14590,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.RenameLocalRequest",
-                                        "description": "Entry path and new name",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.RenameLocalRequest",
+                                "description": "Entry path and new name",
+                                "summary": "body"
                             }
                         }
                     },
@@ -15119,16 +14895,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.deviceApproveRequest",
-                                        "description": "the code shown on the device",
-                                        "summary": "request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.deviceApproveRequest",
+                                "description": "the code shown on the device",
+                                "summary": "request"
                             }
                         }
                     },
@@ -15225,16 +14994,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.deviceApproveRequest",
-                                        "description": "the code shown on the device",
-                                        "summary": "request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.deviceApproveRequest",
+                                "description": "the code shown on the device",
+                                "summary": "request"
                             }
                         }
                     },
@@ -15331,16 +15093,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.devicePairRequest",
-                                        "description": "optional device name",
-                                        "summary": "request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.devicePairRequest",
+                                "description": "optional device name",
+                                "summary": "request"
                             }
                         }
                     },
@@ -15411,16 +15166,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.deviceTokenRequest",
-                                        "description": "the device code from the pairing",
-                                        "summary": "request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.deviceTokenRequest",
+                                "description": "the device code from the pairing",
+                                "summary": "request"
                             }
                         }
                     },
@@ -15606,16 +15354,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.DownloadCreateRequest",
-                                        "description": "Download request",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.DownloadCreateRequest",
+                                "description": "Download request",
+                                "summary": "body"
                             }
                         }
                     },
@@ -15712,16 +15453,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.DownloadsBulkRequest",
-                                        "description": "Bulk action and optional ids",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.DownloadsBulkRequest",
+                                "description": "Bulk action and optional ids",
+                                "summary": "body"
                             }
                         }
                     },
@@ -15788,16 +15522,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.DownloadsCancelRequest",
-                                        "description": "Download ids to cancel",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.DownloadsCancelRequest",
+                                "description": "Download ids to cancel",
+                                "summary": "body"
                             }
                         }
                     },
@@ -15900,16 +15627,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.RateLimitRequest",
-                                        "description": "Global rate limit in bytes/s",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.RateLimitRequest",
+                                "description": "Global rate limit in bytes/s",
+                                "summary": "body"
                             }
                         }
                     },
@@ -15986,16 +15706,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.DownloadsReorderRequest",
-                                        "description": "Queued download ids in the new order",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.DownloadsReorderRequest",
+                                "description": "Queued download ids in the new order",
+                                "summary": "body"
                             }
                         }
                     },
@@ -16108,16 +15821,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.Watch",
-                                        "description": "Sync spec (remotePath, localPath, template, ...)",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.Watch",
+                                "description": "Sync spec (remotePath, localPath, template, ...)",
+                                "summary": "body"
                             }
                         }
                     },
@@ -16568,16 +16274,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.RateLimitRequest",
-                                        "description": "Per-download rate limit in bytes/s",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.RateLimitRequest",
+                                "description": "Per-download rate limit in bytes/s",
+                                "summary": "body"
                             }
                         }
                     },
@@ -16833,16 +16532,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.nameExplainRequest",
-                                        "description": "Name, at most 1 KB",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.nameExplainRequest",
+                                "description": "Name, at most 1 KB",
+                                "summary": "body"
                             }
                         }
                     },
@@ -16909,16 +16601,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.LegacyImportRequest",
-                                        "description": "Old config plus import options",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.LegacyImportRequest",
+                                "description": "Old config plus import options",
+                                "summary": "body"
                             }
                         }
                     },
@@ -17183,16 +16868,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.jellyfinLinkRequest",
-                                        "description": "Server address",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.jellyfinLinkRequest",
+                                "description": "Server address",
+                                "summary": "body"
                             }
                         }
                     },
@@ -18553,16 +18231,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.plexServerConnectRequest",
-                                        "description": "Sign-in and server",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.plexServerConnectRequest",
+                                "description": "Sign-in and server",
+                                "summary": "body"
                             }
                         }
                     },
@@ -18902,16 +18573,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.pushSubInput",
-                                        "description": "Push subscription",
-                                        "summary": "subscription"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.pushSubInput",
+                                "description": "Push subscription",
+                                "summary": "subscription"
                             }
                         }
                     },
@@ -18986,16 +18650,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.pushSubInput",
-                                        "description": "Push subscription",
-                                        "summary": "subscription"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.pushSubInput",
+                                "description": "Push subscription",
+                                "summary": "subscription"
                             }
                         }
                     },
@@ -19635,16 +19292,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.serverInput",
-                                        "description": "Server configuration",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.serverInput",
+                                "description": "Server configuration",
+                                "summary": "body"
                             }
                         }
                     },
@@ -19787,16 +19437,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.serverInput",
-                                        "description": "Server configuration",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.serverInput",
+                                "description": "Server configuration",
+                                "summary": "body"
                             }
                         }
                     },
@@ -20133,16 +19776,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.hintDismissRequest",
-                                        "description": "Folder",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.hintDismissRequest",
+                                "description": "Folder",
+                                "summary": "body"
                             }
                         }
                     },
@@ -20230,16 +19866,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.catalogMatchRequest",
-                                        "description": "Folder and media id",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.catalogMatchRequest",
+                                "description": "Folder and media id",
+                                "summary": "body"
                             }
                         }
                     },
@@ -20327,16 +19956,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.rematchRequest",
-                                        "description": "Path and whether to re-match all folders",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.rematchRequest",
+                                "description": "Path and whether to re-match all folders",
+                                "summary": "body"
                             }
                         }
                     },
@@ -20487,16 +20109,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.scopeRequest",
-                                        "description": "Path and scope kind",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.scopeRequest",
+                                "description": "Path and scope kind",
+                                "summary": "body"
                             }
                         }
                     },
@@ -20641,16 +20256,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.MigrateFTPSInput",
-                                        "description": "FTPS port and force flag",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.MigrateFTPSInput",
+                                "description": "FTPS port and force flag",
+                                "summary": "body"
                             }
                         }
                     },
@@ -20980,16 +20588,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.TrustHostKeyInput",
-                                        "description": "Accepted host key",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.TrustHostKeyInput",
+                                "description": "Accepted host key",
+                                "summary": "body"
                             }
                         }
                     },
@@ -21110,16 +20711,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.settingsPayload",
-                                        "description": "settings",
-                                        "summary": "request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.settingsPayload",
+                                "description": "settings",
+                                "summary": "request"
                             }
                         }
                     },
@@ -21630,16 +21224,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.dismissRequest",
-                                        "description": "Item to restore (kind + refKey)",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.dismissRequest",
+                                "description": "Item to restore (kind + refKey)",
+                                "summary": "body"
                             }
                         }
                     },
@@ -21693,16 +21280,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.dismissRequest",
-                                        "description": "Item to ignore",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.dismissRequest",
+                                "description": "Item to ignore",
+                                "summary": "body"
                             }
                         }
                     },
@@ -21797,16 +21377,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.DuplicateTrashRequest",
-                                        "description": "Local path",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.DuplicateTrashRequest",
+                                "description": "Local path",
+                                "summary": "body"
                             }
                         }
                     },
@@ -22289,16 +21862,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.TrashRequest",
-                                        "description": "Entry path, or the paths of the entries to empty",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.TrashRequest",
+                                "description": "Entry path, or the paths of the entries to empty",
+                                "summary": "body"
                             }
                         }
                     },
@@ -22422,16 +21988,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.TrashRequest",
-                                        "description": "Entry path",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.TrashRequest",
+                                "description": "Entry path",
+                                "summary": "body"
                             }
                         }
                     },
@@ -23004,16 +22563,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.credentials",
-                                        "description": "email and password",
-                                        "summary": "request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.credentials",
+                                "description": "email and password",
+                                "summary": "request"
                             }
                         }
                     },
@@ -23407,16 +22959,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.passwordSet",
-                                        "description": "new password",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.passwordSet",
+                                "description": "new password",
+                                "summary": "body"
                             }
                         }
                     },
@@ -23669,16 +23214,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.Watch",
-                                        "description": "Watch definition (serverId and remotePath required)",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.Watch",
+                                "description": "Watch definition (serverId and remotePath required)",
+                                "summary": "body"
                             }
                         }
                     },
@@ -24160,16 +23698,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.plexShowLinkRequest",
-                                        "description": "Show to bind",
-                                        "summary": "body"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.plexShowLinkRequest",
+                                "description": "Show to bind",
+                                "summary": "body"
                             }
                         }
                     },

@@ -6,7 +6,7 @@ cd "$(CDPATH= cd "$(dirname "$0")" && pwd)"
 
 go tool swag init -g main.go -o docs --v3.1 --parseInternal >/dev/null
 
-# swag v2.0.0-rc5 emits only the first apikey securityDefinition, and that one
+# swag v2.0.0-rc6 emits only the first apikey securityDefinition, and that one
 # with the wrong place: CookieAuth comes out as {in: header, name:
 # Authorization}. Both schemes are written here as main.go declares them: the
 # session cookie, and the machine BearerAuth scheme (used by /api/status and

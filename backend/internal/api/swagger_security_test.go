@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// swag v2.0.0-rc5 wrote CookieAuth as an Authorization header, so a client
+// swag v2.0.0-rc6 wrote CookieAuth as an Authorization header, so a client
 // generated from the spec sent the session where the server never reads it.
 // gen-docs.sh writes the scheme as the session cookie it is.
 func TestSwaggerCookieAuthIsTheSessionCookie(t *testing.T) {
