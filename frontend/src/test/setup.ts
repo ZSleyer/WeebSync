@@ -31,3 +31,20 @@ if (!HTMLDialogElement.prototype.showModal) {
 
 // jsdom does no layout and has no scrollIntoView; nothing here asserts on scrolling
 Element.prototype.scrollIntoView ??= () => {}
+
+// jsdom answers media queries as a 1024 px wide desktop with a mouse. The suite
+// starts from "no query matches" instead, which the app reads as a phone; a
+// test that needs another answer stubs matchMedia itself.
+window.matchMedia = (media: string) =>
+  Object.assign(new EventTarget(), {
+    media,
+    matches: false,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+  }) as MediaQueryList
+
+// jsdom refuses to capture a pointer it did not create, and fireEvent's are
+// all of that kind. In a browser the pointer of a running event is active.
+Element.prototype.setPointerCapture = () => {}
+Element.prototype.releasePointerCapture = () => {}
