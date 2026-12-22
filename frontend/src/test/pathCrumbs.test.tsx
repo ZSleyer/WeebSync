@@ -87,3 +87,50 @@ describe('PathCrumbs', () => {
     expect(container.querySelector('input')).toBeNull()
   })
 })
+
+// jsdom lays nothing out: the strip is 300px wide with 1000px of crumbs, and
+// the folder in view starts `hereLeft` px into the crumbs
+function layout(hereLeft: number) {
+  const left = new WeakMap<Element, number>()
+  const strip = (el: Element) => el.classList.contains('ws-crumbs')
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+    return strip(this) ? 1000 : 0
+  })
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+    return strip(this) ? 300 : 0
+  })
+  vi.spyOn(Element.prototype, 'scrollLeft', 'get').mockImplementation(function (this: Element) {
+    return left.get(this) ?? 0
+  })
+  vi.spyOn(Element.prototype, 'scrollLeft', 'set').mockImplementation(function (this: Element, v: number) {
+    left.set(this, v)
+  })
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    // viewport position: where it sits in the crumbs, minus how far they are scrolled
+    const x = this.hasAttribute('aria-current') ? hereLeft - (left.get(this.parentElement!) ?? 0) : 0
+    return { left: x, right: x, top: 0, bottom: 0, width: 0, height: 0, x, y: 0, toJSON: () => ({}) } as DOMRect
+  })
+}
+
+describe('PathCrumbs scroll position', () => {
+  it('shows the start of a folder name too long for the strip, not its tail', () => {
+    // the folder starts at 500 and runs to the end at 1000: wider than the strip
+    layout(500)
+    crumbs()
+    const nav = screen.getByRole('navigation')
+    // its start sits just past the 2rem fade (16px root in jsdom)
+    expect(nav.scrollLeft).toBe(500 - 32)
+    expect(nav).toHaveAttribute('data-cut')
+    expect(nav).toHaveAttribute('data-cut-end')
+  })
+
+  it('scrolls to the end when the folder fits', () => {
+    // starts at 900, 100px wide: fits behind the fade with the end in view
+    layout(900)
+    crumbs()
+    const nav = screen.getByRole('navigation')
+    expect(nav.scrollLeft).toBe(700)
+    expect(nav).toHaveAttribute('data-cut')
+    expect(nav).not.toHaveAttribute('data-cut-end')
+  })
+})

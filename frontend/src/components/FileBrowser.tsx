@@ -40,13 +40,48 @@ export function PathCrumbs({
   // a deep path scrolls: the folder you are in is the part to see
   const nav = useRef<HTMLElement>(null)
   const down = useRef<EventTarget | null>(null)
-  // and the folders before it fade out at the edge while they are cut off
-  const cut = (el: HTMLElement) => el.toggleAttribute('data-cut', el.scrollLeft > 1)
+  // set once the user scrolls the strip themselves: from then on a change of
+  // its width no longer pulls it back
+  const touched = useRef(false)
+  // the folders before or after the visible part fade out at that edge
+  const cut = (el: HTMLElement) => {
+    el.toggleAttribute('data-cut', el.scrollLeft > 1)
+    el.toggleAttribute('data-cut-end', el.scrollLeft < el.scrollWidth - el.clientWidth - 1)
+  }
   useLayoutEffect(() => {
     const el = nav.current
     if (!el) return
-    el.scrollLeft = el.scrollWidth
-    cut(el)
+    touched.current = false
+    // The end of the path, unless the folder you are in is wider than what is
+    // left of the strip: aligned to the end it lost its start, so a long
+    // folder name showed only its tail. Then its start goes to the left edge,
+    // just past the fade that marks the cut-off folders before it.
+    const reveal = () => {
+      const here = el.querySelector<HTMLElement>('[aria-current]')
+      const end = el.scrollWidth - el.clientWidth
+      let to = end
+      if (here) {
+        const fade = 2 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+        const start = here.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft
+        to = Math.max(0, Math.min(end, start - fade))
+      }
+      el.scrollLeft = to
+      cut(el)
+    }
+    reveal()
+    // The strip can have no width yet when the path changes (the page still
+    // entering, an overlay over it, fonts loading) and then stayed at its
+    // start; it follows its width until the user scrolls it.
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      if (!touched.current) reveal()
+      else cut(el)
+    })
+    ro.observe(el)
+    // its own width changes with the font without the strip changing
+    const here = el.querySelector('[aria-current]')
+    if (here) ro.observe(here)
+    return () => ro.disconnect()
   }, [path, editing])
 
   if (editing && fetchPath && queryKey) {
@@ -104,7 +139,14 @@ export function PathCrumbs({
         down.current = null
       }}
     >
-      <nav ref={nav} className="ws-crumbs" aria-label={t('remote.path')} onScroll={(e) => cut(e.currentTarget)}>
+      <nav
+        ref={nav}
+        className="ws-crumbs"
+        aria-label={t('remote.path')}
+        onScroll={(e) => cut(e.currentTarget)}
+        onPointerDown={() => (touched.current = true)}
+        onWheel={() => (touched.current = true)}
+      >
         <button type="button" aria-label={t('files.root')} onClick={() => onNavigate('')}>
           /
         </button>
