@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from 'fluid-lycoris'
@@ -24,6 +24,13 @@ export default function HostKeyPrompt({
 }) {
   const { t } = useTranslation()
   const [error, setError] = useState('')
+  // the review opens where the check ran, maybe below the fold: bring it into
+  // view and let the keyboard start in it
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: 'center' })
+    box.current?.focus({ preventScroll: true })
+  }, [])
   const accept = async () => {
     setError('')
     try {
@@ -34,7 +41,12 @@ export default function HostKeyPrompt({
     }
   }
   return (
-    <div className={['rounded-lg border border-err/40 p-3 text-xs', className].filter(Boolean).join(' ')} role="alert">
+    <div
+      ref={box}
+      tabIndex={-1}
+      className={['rounded-lg border border-err/40 p-3 text-xs', className].filter(Boolean).join(' ')}
+      role="alert"
+    >
       <p className="mb-2 text-t-muted">
         {t(conflict.code === 'host_key_unknown' ? 'servers.hostKeyUnknown' : 'servers.hostKeyChanged')}
       </p>

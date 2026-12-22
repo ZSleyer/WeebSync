@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import LegacyImport, { type LegacyPlan } from '../components/LegacyImport'
+import { api } from '../api'
 
 vi.mock(import('react-i18next'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -58,5 +59,21 @@ describe('LegacyImport port', () => {
     fireEvent.change(port, { target: { value: '2222' } })
     pick(/FTPS/)
     expect(port.value).toBe('2222')
+  })
+
+  it('converts again instead of writing when the target folder was typed but not applied', async () => {
+    const c = await open()
+    const post = vi.mocked(api.post)
+    post.mockClear()
+    const root = screen.getByLabelText('legacy.localRoot')
+    fireEvent.change(root, { target: { value: 'anime' } })
+    fireEvent.submit(c.querySelector('form')!)
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    expect(post.mock.calls[0]![1]).toMatchObject({ dryRun: true, localRoot: 'anime' })
+    // applied now: the next submit is the real import
+    post.mockResolvedValueOnce({ serverId: 1, imported: 0, skipped: 0, errors: [] } as never)
+    fireEvent.submit(c.querySelector('form')!)
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    expect(post.mock.calls[1]![1]).not.toHaveProperty('dryRun')
   })
 })

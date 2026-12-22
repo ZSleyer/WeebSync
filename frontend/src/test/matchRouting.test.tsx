@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
 import MatchRouting from '../pages/settings/MatchRouting'
 import { api } from '../api'
 
@@ -29,9 +30,11 @@ function setup(over: { tvdbApiKeySet?: boolean; tmdbApiKeySet?: boolean } = {}) 
   const put = vi.spyOn(api, 'put').mockImplementation(async (_url, body) => ({ ...state, ...(body as object) }))
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={qc}>
-      <MatchRouting />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MatchRouting />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
   return put
 }
@@ -118,9 +121,11 @@ describe('MatchRouting', () => {
         ),
     )
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MatchRouting />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MatchRouting />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     await screen.findByText('settings.routing.list.animeSeries')
     const grip = () => screen.getAllByLabelText(/^settings\.routing\.reorder settings\.routing\.provider\.anilist/)[0]
@@ -148,9 +153,11 @@ describe('MatchRouting', () => {
     }
     vi.spyOn(api, 'get').mockResolvedValue(state)
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MatchRouting />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <MatchRouting />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     expect(await screen.findByText('settings.routing.allOff')).toBeTruthy()
   })

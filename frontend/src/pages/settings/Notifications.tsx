@@ -1,20 +1,43 @@
 import { useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Button, Select, SettingsField, Switch } from 'fluid-lycoris'
+import { Button, Help, Select, SettingsField, Switch } from 'fluid-lycoris'
 import { api } from '../../api'
 import { useFailToast } from '../../components/toast'
-import { useWholeSave } from '../../hooks'
+import { useAuth, useWholeSave } from '../../hooks'
+import { UnsavedGuard } from '../../hooks/useUnsavedGuard'
 import { pushSubscription, pushSupported, subscribePush, unsubscribePush } from '../../push'
-import { SettingsPanel, SwitchSetting } from './ui'
+import { LoadGate, SettingsPanel, SwitchSetting } from './ui'
+import { SaveBar, useSettingsForm } from './useSettingsForm'
+import { useHashPanel } from './maintenance'
+import Smtp from './Smtp'
 
 // Each change saves at once (no save bar): the push switch, every category
-// switch and the delivery cadence.
+// switch and the delivery cadence. The admin's mail server sits at the end,
+// where "email is not set up" points to it, and saves with its own bar.
 export default function Notifications() {
+  const admin = !!useAuth().data?.isAdmin
+  useHashPanel()
+  const push = useDevicePush()
   return (
     <>
-      <PushSection />
-      <CategoriesSection />
+      <PushSection push={push} />
+      <CategoriesSection push={push} admin={admin} />
+      {admin && <EmailServer />}
+    </>
+  )
+}
+
+// The admin half: the mail server and the address mails link to, one form.
+function EmailServer() {
+  const { form, set, save, saved, locked, dirty, reset, clearSecret, issue, isError, refetch } = useSettingsForm()
+  if (!form) return <LoadGate error={isError} onRetry={() => refetch()} />
+  return (
+    <>
+      <UnsavedGuard dirty={dirty} />
+      <Smtp form={form} set={set} locked={locked} dirty={dirty} clearSecret={clearSecret} issue={issue} />
+      <SaveBar form={form} save={save} saved={saved} dirty={dirty} reset={reset} />
     </>
   )
 }
@@ -32,11 +55,14 @@ interface NotifyPrefs {
   freq: string
 }
 
-function PushSection() {
-  const { t } = useTranslation()
+type PushState = 'ok' | 'denied' | 'unsupported' | ''
+
+// This browser's push subscription: whether it is on, and why it cannot be.
+// The categories table needs it too, to say when a category set to push
+// reaches nobody here.
+function useDevicePush() {
   const [enabled, setEnabled] = useState(false)
-  const [state, setState] = useState<'ok' | 'denied' | 'unsupported' | ''>(() => (pushSupported() ? '' : 'unsupported'))
-  const [sent, setSent] = useState(false)
+  const [state, setState] = useState<PushState>(() => (pushSupported() ? '' : 'unsupported'))
   const fail = useFailToast()
   useEffect(() => {
     pushSubscription()
@@ -61,6 +87,14 @@ function PushSection() {
       setEnabled(!!(await pushSubscription().catch(() => null)))
     }
   }
+  return { enabled, state, toggle }
+}
+
+function PushSection({ push }: { push: ReturnType<typeof useDevicePush> }) {
+  const { t } = useTranslation()
+  const { enabled, state, toggle } = push
+  const [sent, setSent] = useState(false)
+  const fail = useFailToast()
 
   const sendTest = async () => {
     setSent(false)
@@ -71,6 +105,9 @@ function PushSection() {
       fail(e)
     }
   }
+  // iOS only has web push for an app on the home screen. iPadOS reports a Mac user agent.
+  const ios =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
   return (
     <SettingsPanel title={t('settings.push')}>
@@ -86,19 +123,19 @@ function PushSection() {
           <Button size="sm" onClick={sendTest}>
             {t('settings.pushTest')}
           </Button>
-          {sent && (
-            <span role="status" className="text-ctl-sm text-t-muted">
-              {t('settings.pushTestSent')}
-            </span>
-          )}
+          <span role="status" className="text-ctl-sm text-t-muted empty:hidden">
+            {sent ? t('settings.pushTestSent') : ''}
+          </span>
         </div>
       )}
       {state === 'denied' && (
         <p className="sf-note text-err" role="alert">
-          {t('settings.pushDenied')}
+          {t('settings.pushDenied')} <Help about={t('settings.pushEnable')}>{t('settings.pushDeniedHelp')}</Help>
         </p>
       )}
-      {state === 'unsupported' && <p className="sf-note">{t('settings.pushUnsupported')}</p>}
+      {state === 'unsupported' && (
+        <p className="sf-note">{ios ? t('settings.pushUnsupportedIos') : t('settings.pushUnsupported')}</p>
+      )}
     </SettingsPanel>
   )
 }
@@ -112,14 +149,22 @@ export function categoryRows(push: string[], email: string[]): string[] {
   return [...push, ...email.filter((c) => !push.includes(c))]
 }
 
-function CategoriesSection() {
+function CategoriesSection({ push, admin }: { push: ReturnType<typeof useDevicePush>; admin: boolean }) {
   const { t } = useTranslation()
   const freqId = useId()
-  const { data: mail } = useQuery<EmailPrefs>({
+  const {
+    data: mail,
+    isError: mailFailed,
+    refetch: refetchMail,
+  } = useQuery<EmailPrefs>({
     queryKey: ['email-prefs'],
     queryFn: () => api.get('/api/auth/email-prefs'),
   })
-  const { data: notify } = useQuery<NotifyPrefs>({
+  const {
+    data: notify,
+    isError: notifyFailed,
+    refetch: refetchNotify,
+  } = useQuery<NotifyPrefs>({
     queryKey: ['notify-prefs'],
     queryFn: () => api.get('/api/auth/notify-prefs'),
   })
@@ -129,7 +174,17 @@ function CategoriesSection() {
   const update = useWholeSave<NotifyPrefs>('notify-prefs', (p) =>
     api.put('/api/auth/notify-prefs', { push: p.push, freq: p.freq }),
   )
-  if (!mail || !notify) return null
+  if (!mail || !notify) {
+    return (
+      <LoadGate
+        error={mailFailed || notifyFailed}
+        onRetry={() => {
+          void refetchMail()
+          void refetchNotify()
+        }}
+      />
+    )
+  }
 
   const mailOn = mail.enabled ?? []
   const toggleMail = (cat: string, on: boolean) =>
@@ -143,7 +198,7 @@ function CategoriesSection() {
 
   return (
     <>
-      <SettingsPanel title={t('settings.notifyWhat')} desc={t('settings.notifyWhatDesc')}>
+      <SettingsPanel title={t('settings.notifyWhat')}>
         <table className="cat-t">
           <thead>
             <tr>
@@ -190,7 +245,24 @@ function CategoriesSection() {
           </tbody>
         </table>
         {!notify.pushAvailable && <p className="sf-note">{t('settings.pushUnavailable')}</p>}
-        {!mail.smtpAvailable && <p className="sf-note">{t('settings.emailNotConfigured')}</p>}
+        {/* a category set to push reaches nobody here while this browser has push off */}
+        {notify.pushAvailable && !push.enabled && notify.push.length > 0 && (
+          <p className="sf-note text-warn">{t('settings.pushDeviceOff')}</p>
+        )}
+        {!mail.smtpAvailable && (
+          <p className="sf-note">
+            {admin ? (
+              <>
+                {t('settings.emailNotConfiguredAdmin')}{' '}
+                <Link className="t-link" to="#email">
+                  {t('settings.email')}
+                </Link>
+              </>
+            ) : (
+              t('settings.emailNotConfigured')
+            )}
+          </p>
+        )}
       </SettingsPanel>
       {/* the cadence batches mail as well as push, so it is not a push setting */}
       <SettingsPanel title={t('settings.notifyDelivery')}>

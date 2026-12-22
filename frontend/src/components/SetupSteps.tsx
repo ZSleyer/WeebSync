@@ -2,13 +2,15 @@ import { useState, type ChangeEvent, type CSSProperties, type FormEvent, type Re
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleCheck } from 'lucide-react'
-import { Button, Input, Segmented } from 'fluid-lycoris'
+import { Button, Help, Input, Segmented } from 'fluid-lycoris'
 import { api, fmtBytes, keyConflictOf, type DiskUsage, type KeyConflict, type SystemStatus } from '../api'
 import HostKeyPrompt from './HostKeyPrompt'
 import { useSettingsForm, EnvBadge } from '../pages/settings/useSettingsForm'
 import LegacyImport from './LegacyImport'
+import { GlobalLimitInput } from './QueueManager'
 import PlexServerSignIn from './PlexServerSignIn'
 import JellyfinQuickConnect from './JellyfinQuickConnect'
+import Loading from './Loading'
 import '../pages/settings/settings.css' // .sf-disc for the folded fallback
 
 // The setup steps that need a session: import, server, storage, metadata.
@@ -71,6 +73,49 @@ export function SetupFoot({
   )
 }
 
+/**
+ * A wizard field's label, with its explanation behind a question mark beside
+ * it (never inside the label, which would become part of its name) and an
+ * optional badge at the row's end.
+ */
+export function SetupLabel({
+  label,
+  htmlFor,
+  id,
+  help,
+  helpId,
+  badge,
+}: {
+  label: string
+  htmlFor?: string
+  id?: string
+  help?: ReactNode
+  helpId?: string
+  badge?: ReactNode
+}) {
+  return (
+    <span className="ws-lbl-row">
+      <span className="ws-lbl-h">
+        {htmlFor ? (
+          <label htmlFor={htmlFor} className="ws-lbl">
+            {label}
+          </label>
+        ) : (
+          <span id={id} className="ws-lbl">
+            {label}
+          </span>
+        )}
+        {help && (
+          <Help id={helpId} about={label}>
+            {help}
+          </Help>
+        )}
+      </span>
+      {badge}
+    </span>
+  )
+}
+
 type Protocol = 'sftp' | 'ftps'
 
 // the disk a root lives on: the status lists each filesystem once, with the
@@ -92,7 +137,7 @@ export default function SetupSteps({
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const { form, set, save, locked } = useSettingsForm()
+  const { form, set, save, locked, isError, refetch } = useSettingsForm()
   // the free space next to each root; the endpoint is admin-gated and the
   // wizard's account is the admin, a refusal just leaves the meters out
   const { data: status } = useQuery<SystemStatus>({
@@ -217,7 +262,7 @@ export default function SetupSteps({
   const saveError = save.error ? t('setup.finishFailed', { msg: save.error.message }) : undefined
   const nextButton = (
     <Button variant="primary" disabled={save.isPending} onClick={next}>
-      {step === 'meta' ? t('setup.finish') : t('setup.continue')}
+      {t('setup.continue')}
     </Button>
   )
 
@@ -228,7 +273,6 @@ export default function SetupSteps({
           <SetupHeading headingRef={headingRef}>
             <span id="su-h">{t('setup.importTitle')}</span>
           </SetupHeading>
-          <p className="ws-quiet">{t('setup.importHint')}</p>
           {/* stay put after importing so its result summary stays readable */}
           <LegacyImport onDone={() => setImported(true)} />
         </div>
@@ -246,10 +290,7 @@ export default function SetupSteps({
           <SetupHeading headingRef={headingRef}>
             <span id="su-h">{t('setup.serverTitle')}</span>
           </SetupHeading>
-          <p className="ws-quiet">{t('setup.serverHint')}</p>
-          <span className="ws-lbl" aria-hidden>
-            {t('servers.protocol')}
-          </span>
+          <SetupLabel label={t('servers.protocol')} help={t('setup.serverHint')} />
           <Segmented
             aria-label={t('servers.protocol')}
             size="md"
@@ -283,9 +324,11 @@ export default function SetupSteps({
               />
             </div>
             <div>
-              <label htmlFor="su-port" className="ws-lbl">
-                {t('servers.port')}
-              </label>
+              <SetupLabel
+                label={t('servers.port')}
+                htmlFor="su-port"
+                help={protocol === 'ftps' ? t('servers.tlsHint') : undefined}
+              />
               <Input
                 id="su-port"
                 enterKeyHint="next"
@@ -300,7 +343,6 @@ export default function SetupSteps({
               />
             </div>
           </div>
-          {protocol === 'ftps' && <p className="ws-quiet">{t('servers.tlsHint')}</p>}
           <div className="ws-su-2">
             <div>
               <label htmlFor="su-user" className="ws-lbl">
@@ -387,10 +429,7 @@ export default function SetupSteps({
           <SetupHeading headingRef={headingRef}>
             <span id="su-h">{t('setup.storageTitle')}</span>
           </SetupHeading>
-          <p className="ws-quiet">{t('setup.storageHint')}</p>
-          <p className="ws-lbl" id="su-roots">
-            {t('setup.roots')}
-          </p>
+          <SetupLabel label={t('setup.roots')} id="su-roots" help={t('setup.storageHint')} />
           <ul className="ws-su-disks" aria-labelledby="su-roots">
             {form.downloadRoots?.map((r) => {
               const d = diskOf(status?.disks, r)
@@ -447,16 +486,8 @@ export default function SetupSteps({
               />
             </div>
           </div>
-          <label htmlFor="su-limit" className="ws-lbl">
-            {t('settings.globalLimit')}
-          </label>
-          <Input
-            id="su-limit"
-            inputMode="numeric"
-            className="font-mono"
-            value={Math.round(form.globalRateLimit / 1024)}
-            onChange={(e) => set('globalRateLimit', Math.trunc(Number(e.target.value.replace(/\D/g, ''))) * 1024)}
-          />
+          {/* saved at once, like the same field in the settings and the transfer sheet */}
+          <GlobalLimitInput caption />
         </div>
         <SetupFoot onBack={back} error={saveError}>
           {nextButton}
@@ -542,7 +573,6 @@ export default function SetupSteps({
             {field('anilistClientId', 'settings.anilistClientId', 'text')}
             {field('anilistClientSecret', 'settings.anilistClientSecret', 'password')}
           </div>
-          <p className="ws-quiet mt-4">{t('setup.metaLater')}</p>
         </div>
         <SetupFoot onBack={back} error={saveError}>
           {nextButton}
@@ -550,5 +580,26 @@ export default function SetupSteps({
       </section>
     )
 
-  return null
+  // the settings have not arrived (a slow or failed request): the step says so
+  // and keeps the way back, instead of an empty page under a rail that stands on it
+  return (
+    <section key={step} className="ws-su-step" aria-labelledby="su-h">
+      <div className="ws-su-body">
+        <SetupHeading headingRef={headingRef}>
+          <span id="su-h">{t(step === 'storage' ? 'setup.storageTitle' : 'setup.metaTitle')}</span>
+        </SetupHeading>
+        {isError ? (
+          <>
+            <p className="ws-login-err" role="alert">
+              {t('app.error')}
+            </p>
+            <Button onClick={() => void refetch()}>{t('app.tryAgain')}</Button>
+          </>
+        ) : (
+          <Loading />
+        )}
+      </div>
+      <SetupFoot onBack={back} />
+    </section>
+  )
 }

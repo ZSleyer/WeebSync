@@ -102,8 +102,6 @@ export default function Rules() {
   useHashTarget()
   return (
     <div className="ws-rules">
-      {/* the desktop's title; on a phone the app bar's h1 names the page */}
-      <h1 className="ws-rules-h1">{t('explain.rules.title')}</h1>
       <div className="ws-rules-body">
         <NameTester />
         <Section id="names">

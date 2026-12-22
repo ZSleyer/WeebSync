@@ -79,8 +79,8 @@ describe('Rules', () => {
     const { container } = wrap(<Rules />)
     for (const id of ['names', 'scope', 'match', 'bundle', 'sync', 'files'])
       expect(container.querySelector(`#r-${id} > h2`)).toBeTruthy()
-    // one h1, the sections under it
-    expect(container.querySelectorAll('h1')).toHaveLength(1)
+    // the page's one h1 is the shell's (app bar, or the desktop header): the page itself holds only the h2 sections
+    expect(container.querySelectorAll('h1')).toHaveLength(0)
     expect(container.querySelectorAll('.ws-skips li')).toHaveLength(9) // one per skip reason, foreign_target included
   })
 })

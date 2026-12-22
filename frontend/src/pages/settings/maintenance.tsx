@@ -1,9 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Button, Input, SettingsField } from 'fluid-lycoris'
 import { api } from '../../api'
+import { scrollToSection } from '../../components/ScrollMemory'
 import i18n from '../../locales'
 
 // What the three maintenance sections share: the admin endpoints' contract,
@@ -300,31 +302,26 @@ export function NumEdit({
 }
 
 // The same uncontrolled number editor as a settings field: label above, the
-// short field, the hint under it. For the crawler's interval and batch.
+// short field. For the crawler's interval and batch.
 export function NumField({
   id,
   label,
   value,
-  hint,
   onCommit,
 }: {
   id: string
   label: string
   value: number
-  hint?: string
   onCommit: (n: number) => void
 }) {
-  const { t } = useTranslation()
-  const help = hint ? `${hint}. ${t('settings.jobs.zeroDefault')}` : t('settings.jobs.zeroDefault')
   return (
-    <SettingsField label={label} htmlFor={id} hint={help} hintId={id + '-h'}>
+    <SettingsField label={label} htmlFor={id}>
       <Input
         id={id}
         key={value}
         className="sf-num font-mono tabular-nums"
         type="text"
         inputMode="numeric"
-        aria-describedby={id + '-h'}
         defaultValue={value}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         onBlur={(e) => commitNum(e.target, value, onCommit)}
@@ -424,4 +421,25 @@ export function groupStores(stores: DataStore[]): KindGroup[] {
     }
     return [group]
   })
+}
+
+// A link like /settings/data#import scrolls to its panel. The panels come with
+// the page's data, so it looks for the target for a second of frames.
+export function useHashPanel() {
+  const { hash } = useLocation()
+  useEffect(() => {
+    const id = hash.slice(1)
+    if (!id) return
+    const still =
+      matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off'
+    let tries = 0
+    let raf = 0
+    const go = () => {
+      const el = document.getElementById(id)
+      if (el) scrollToSection(el, 'start', still ? 'auto' : 'smooth')
+      else if (tries++ < 60) raf = requestAnimationFrame(go)
+    }
+    raf = requestAnimationFrame(go)
+    return () => cancelAnimationFrame(raf)
+  }, [hash])
 }

@@ -11,7 +11,7 @@ export type AnilistMe = Schemas['api.anilistMeResponse']
 export const ANILIST_ME_KEY = ['anilist-me']
 
 /** Where the AniList connect and the write switches live. */
-export const ANILIST_SETTINGS = '/settings/integrations#anilist'
+export const ANILIST_SETTINGS = '/settings/account#anilist'
 
 export function useAnilistMe() {
   return useQuery({

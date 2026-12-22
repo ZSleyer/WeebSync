@@ -1,9 +1,10 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
 import type { ReactNode } from 'react'
-import { useSettingsForm } from '../pages/settings/useSettingsForm'
-import Downloads from '../pages/settings/Downloads'
+import { SaveBarView, useSettingsForm } from '../pages/settings/useSettingsForm'
+import SyncDefaults from '../pages/settings/SyncDefaults'
 import { api } from '../api'
 
 vi.mock(import('react-i18next'), async (importOriginal) => ({
@@ -13,6 +14,11 @@ vi.mock(import('react-i18next'), async (importOriginal) => ({
 }))
 
 vi.mock('../components/PageActions', () => ({ PageFooter: ({ children }: { children: ReactNode }) => <>{children}</> }))
+vi.mock(import('../hooks'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAuth: () => ({ data: { isAdmin: true } }) as never,
+  useProviders: () => ({}) as never,
+}))
 vi.mock('../hooks/useUnsavedGuard', () => ({ UnsavedGuard: () => null }))
 
 afterEach(() => vi.restoreAllMocks())
@@ -69,26 +75,40 @@ describe('useSettingsForm edits', () => {
     await waitFor(() => expect(hook.result.current.form).toBeTruthy())
     act(() => hook.result.current.set('maxConcurrent', 0))
     act(() => hook.result.current.save.mutate(hook.result.current.form!))
-    await waitFor(() => expect(hook.result.current.issue('maxConcurrent')).toBe('must be 1-20'))
+    await waitFor(() => expect(hook.result.current.issue('maxConcurrent')).toBe('settings.refusal.range 1 20'))
     act(() => hook.result.current.set('maxConcurrent', 5))
     expect(hook.result.current.issue('maxConcurrent')).toBeUndefined()
     expect(hook.result.current.save.error).toBeNull()
   })
 })
 
-describe('Downloads field error', () => {
+describe('Downloads panel field error', () => {
   it('marks the field invalid when the save is refused', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ ...base })
     vi.spyOn(api, 'put').mockRejectedValue(new Error('maxConcurrent: must be 1-20'))
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
-      <QueryClientProvider client={qc}>
-        <Downloads />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <SyncDefaults />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
-    const input = (await screen.findAllByRole('spinbutton'))[0]
+    const input = await screen.findByLabelText('settings.maxConcurrent')
     fireEvent.change(input, { target: { value: '0' } })
     fireEvent.click(screen.getByText('settings.save'))
     await waitFor(() => expect(input.getAttribute('aria-invalid')).toBe('true'))
+  })
+})
+
+describe('save bar live region', () => {
+  const props = { pending: false, onSave: () => {}, onDiscard: () => {} }
+  it('is in the page before its text, so the text is announced', () => {
+    const { rerender } = render(<SaveBarView dirty={false} saved={false} {...props} />)
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('')
+    rerender(<SaveBarView dirty saved={false} {...props} />)
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toHaveTextContent('settings.unsaved')
   })
 })

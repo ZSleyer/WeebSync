@@ -8,7 +8,6 @@ import { IconButton, Input, SectionHeading, Select, Skeleton, TextLink } from 'f
 import { api, ApiError } from '../api'
 import type { Schemas } from '../api.gen'
 import { ANILIST_SETTINGS } from '../anilistMe'
-import ActionMenu from './ActionMenu'
 import { useConfirm } from './confirm'
 import { useFailToast, useToast } from './toast'
 import { fromScale, scoreFormat, scoreMax, toScale, type ScoreFormat } from './anilistScore'
@@ -115,9 +114,7 @@ export function MyAnilist({ mediaId, title, onDisk }: { mediaId: number; title: 
   })
 
   const d = q.data
-  const heading = (action?: ReactNode) => (
-    <SectionHeading level={3} tone="accent-2" id={headId} title={t('myAnilist.title')} action={action} />
-  )
+  const heading = () => <SectionHeading level={3} tone="accent-2" id={headId} title={t('myAnilist.title')} />
   if (q.isPending)
     return (
       <section className="ws-my" aria-labelledby={headId}>
@@ -199,15 +196,7 @@ export function MyAnilist({ mediaId, title, onDisk }: { mediaId: number; title: 
 
   return (
     <section className="ws-my" aria-labelledby={headId}>
-      {heading(
-        e ? (
-          <ActionMenu
-            label={t('myAnilist.menu')}
-            title={t('myAnilist.title')}
-            actions={[{ key: 'remove', label: t('myAnilist.remove'), danger: true, onClick: () => void askRemove() }]}
-          />
-        ) : undefined,
-      )}
+      {heading()}
       <div className="ws-my-grid">
         <Field label={t('myAnilist.status')}>
           {(id) => (
@@ -235,7 +224,6 @@ export function MyAnilist({ mediaId, title, onDisk }: { mediaId: number; title: 
           <Field label={t('myAnilist.progress')}>
             {(id) => (
               <Stepper
-                key={e.progress}
                 id={id}
                 value={e.progress}
                 max={total}
@@ -252,7 +240,6 @@ export function MyAnilist({ mediaId, title, onDisk }: { mediaId: number; title: 
             {(id) =>
               f === 'POINT_100' || f === 'POINT_10_DECIMAL' ? (
                 <Stepper
-                  key={e.scoreRaw}
                   id={id}
                   value={toScale(e.scoreRaw, f)}
                   max={scoreMax[f]}
@@ -331,6 +318,13 @@ function Stepper({
   onChange: (v: number) => void
 }) {
   const [draft, setDraft] = useState(String(value))
+  // a step or an answer from the server moves the number: follow it in place,
+  // so the button the user is on is not replaced and keeps its focus
+  const [seen, setSeen] = useState(value)
+  if (seen !== value) {
+    setSeen(value)
+    setDraft(String(value))
+  }
   const clamp = (v: number) => Math.max(0, max ? Math.min(v, max) : v)
   const commit = () => {
     const v = Number(draft.replace(',', '.'))

@@ -2,12 +2,13 @@ import { useRef } from 'react'
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { IconButton, Switch } from 'fluid-lycoris'
 import { api } from '../../api'
 import type { Schemas } from '../../api.gen'
 import { useDragReorder } from '../../hooks/useDragReorder'
 import { useWholeSave } from '../../hooks'
-import { SettingsPanel } from './ui'
+import { LoadGate, SettingsPanel } from './ui'
 import './matchRouting.css'
 
 type Routing = Schemas['api.matchRouting']
@@ -32,7 +33,10 @@ interface Settings {
 export default function MatchRouting() {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const { data } = useQuery<Settings>({ queryKey: ['settings'], queryFn: () => api.get('/api/settings') })
+  const { data, isError, refetch } = useQuery<Settings>({
+    queryKey: ['settings'],
+    queryFn: () => api.get('/api/settings'),
+  })
   // every change applies to the latest cached routing at once and the PUTs run
   // one after another (a held arrow key or a drag during a save loses nothing)
   const update = useWholeSave<Settings>(
@@ -40,7 +44,7 @@ export default function MatchRouting() {
     (s) => api.put('/api/settings', { matchRouting: s.matchRouting }),
     () => void qc.invalidateQueries({ queryKey: ['catalog'] }),
   )
-  if (!data?.matchRouting) return null
+  if (!data?.matchRouting) return <LoadGate error={isError} onRetry={() => void refetch()} />
   const r = data.matchRouting
   const hasKey = (p: Provider) => (p === 'tvdb' ? data.tvdbApiKeySet : p === 'tmdb' ? data.tmdbApiKeySet : true)
   const usable = (p: Provider) => r.providers[p] && hasKey(p)
@@ -56,7 +60,14 @@ export default function MatchRouting() {
               label={
                 <span>
                   {t(`settings.routing.provider.${p}`)}
-                  {!hasKey(p) && <span className="mr-note"> {t('settings.routing.noKey')}</span>}
+                  {!hasKey(p) && (
+                    <>
+                      {' '}
+                      <Link className="t-link mr-note" to={`/settings/integrations#${p}`}>
+                        {t('settings.routing.noKey')}
+                      </Link>
+                    </>
+                  )}
                 </span>
               }
               checked={r.providers[p] && hasKey(p)}
@@ -66,7 +77,6 @@ export default function MatchRouting() {
           </div>
         ))}
       </div>
-      <p className="mr-hint">{t('settings.routing.switchHint')}</p>
       {off && (
         <p className="sf-issue" role="status">
           {t('settings.routing.allOff')}
@@ -84,6 +94,10 @@ export default function MatchRouting() {
           />
         ))}
       </div>
+      {/* once, not under each list it is true for */}
+      {LISTS.some((k) => !r[k].some((e) => e.enabled && r.providers[e.provider] && hasKey(e.provider))) && (
+        <p className="mr-hint">{t('settings.routing.emptyList')}</p>
+      )}
     </SettingsPanel>
   )
 }
@@ -114,7 +128,6 @@ function RouteList({
   }
   const handle = useDragReorder({ list: ul, ids, onMove: (id, to) => move(id, to) })
   const title = t(`settings.routing.list.${kind}`)
-  const nothingOn = !list.some((e) => e.enabled && switches[e.provider] && hasKey(e.provider))
   return (
     <section className="mr-list" aria-labelledby={`mr-${kind}`}>
       <h4 id={`mr-${kind}`}>{title}</h4>
@@ -135,6 +148,8 @@ function RouteList({
                 <GripVertical aria-hidden size="1.1em" />
               </button>
               <span className="mr-name">{name}</span>
+              {/* the switches above say why; here the row is only struck */}
+              {blocked && <span className="sr-only">{t('settings.routing.blocked')}</span>}
               <IconButton
                 size="sm"
                 aria-label={t('settings.routing.up', { name })}
@@ -153,14 +168,14 @@ function RouteList({
               </IconButton>
               <Switch
                 aria-label={t('settings.routing.use', { name, list: title })}
-                checked={e.enabled}
+                checked={e.enabled && !blocked}
+                disabled={blocked}
                 onChange={(ev) => onChange(list.map((x) => (x === e ? { ...x, enabled: ev.target.checked } : x)))}
               />
             </li>
           )
         })}
       </ul>
-      {nothingOn && <p className="mr-hint">{t('settings.routing.emptyList')}</p>}
     </section>
   )
 }

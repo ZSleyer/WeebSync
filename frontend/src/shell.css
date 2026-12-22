@@ -568,6 +568,16 @@ html[data-overlay] .app-shell > main > * {
   align-items: center;
   gap: 0.25rem;
 }
+/* an explanation stands behind the title, the other controls at the edge */
+:is(.ws-title, .ws-top) h1:has(+ div > .t-help:first-child) {
+  flex: 0 1 auto;
+}
+:is(.ws-title, .ws-top) h1 + div:has(> .t-help:first-child) {
+  flex: 1;
+}
+h1 + div > .t-help:first-child:not(:last-child) {
+  margin-inline-end: auto;
+}
 .ws-title-acts:empty {
   display: none;
 }

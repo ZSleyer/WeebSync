@@ -5,7 +5,7 @@ import { CircleCheck, CircleMinus } from 'lucide-react'
 import { Button, ButtonLink, Input, Switch } from 'fluid-lycoris'
 import { api } from '../api'
 import { safeGet } from '../hooks/useStored'
-import SetupSteps, { SetupFoot, SetupHeading, type SetupSummary } from '../components/SetupSteps'
+import SetupSteps, { SetupFoot, SetupHeading, SetupLabel, type SetupSummary } from '../components/SetupSteps'
 import { EnvBadge } from './settings/useSettingsForm'
 import Brand from '../components/Brand'
 import { MIN_PASSWORD } from './authLimits'
@@ -22,7 +22,7 @@ import './auth.css'
 // ['me'] before the last step, that would swap in the app shell mid-wizard.
 export type Step = 'account' | 'oidc' | 'import' | 'server' | 'storage' | 'meta' | 'done'
 const STEPS: Step[] = ['account', 'oidc', 'import', 'server', 'storage', 'meta']
-// steps the rail marks as optional (the OIDC step is required without a local account)
+// steps the rail marks as optional (the OIDC step is required without a local account, see the rail)
 const OPTIONAL: Step[] = ['oidc', 'import']
 
 // The step survives the wizard being mounted afresh: a reload, or RootLayout
@@ -33,6 +33,9 @@ const OPTIONAL: Step[] = ['oidc', 'import']
 // comes back at step 03. Signed out (initialStep "account") there is no
 // account yet, so nothing past step 01 can be resumed.
 const STEP_KEY = 'weebsync.setup.step'
+// the close-registration choice is made on the account step but saved later,
+// so it has to survive a reload in between like the step does
+const CLOSE_KEY = 'weebsync.setup.closeRegistration'
 // blocked site storage throws; the wizard then just cannot resume after a reload
 function sessionSet(key: string, v: string) {
   try {
@@ -112,7 +115,7 @@ export default function Setup({
     oidcUserValues: '',
   })
   // recommended default for public instances: close open registration
-  const [registrationDisabled, setRegistrationDisabled] = useState(true)
+  const [registrationDisabled, setRegistrationDisabled] = useState(() => safeGet('session', CLOSE_KEY) !== '0')
   const [discovered, setDiscovered] = useState('')
   // what the run left behind, for the closing list; gone after a reload
   const [oidcSaved, setOidcSaved] = useState(false)
@@ -233,30 +236,36 @@ export default function Setup({
   const finish = () => {
     sessionRemove(FINISHING_KEY)
     sessionRemove(STEP_KEY)
+    sessionRemove(CLOSE_KEY)
     return onDone ? onDone() : qc.invalidateQueries({ queryKey: ['me'] })
   }
 
   const heading = (text: string) => <SetupHeading headingRef={headingRef}>{text}</SetupHeading>
-  const field = (key: keyof typeof oidc, label: string, type = 'text', required = false, hint = '') => (
+  // `hint` is what the field means, behind a question mark beside its label;
+  // `note` is what has to stay in view
+  const field = (key: keyof typeof oidc, label: string, type = 'text', required = false, hint = '', note = '') => (
     <div>
-      <span className="ws-lbl-row">
-        <label htmlFor={`setup-${key}`} className="ws-lbl">
-          {label}
-        </label>
-        <EnvBadge show={envLocked(key)} />
-      </span>
+      <SetupLabel
+        label={label}
+        htmlFor={`setup-${key}`}
+        help={hint || undefined}
+        helpId={hint ? `setup-${key}-hint` : undefined}
+        badge={<EnvBadge show={envLocked(key)} />}
+      />
       <Input
         id={`setup-${key}`}
         type={type}
         required={required && !envLocked(key)}
         disabled={envLocked(key)}
-        aria-describedby={hint ? `setup-${key}-hint` : undefined}
+        aria-describedby={
+          [hint && `setup-${key}-hint`, note && `setup-${key}-note`].filter(Boolean).join(' ') || undefined
+        }
         value={oidc[key]}
         onChange={(e) => setOidc({ ...oidc, [key]: e.target.value })}
       />
-      {hint && (
-        <p id={`setup-${key}-hint`} className="ws-login-hint">
-          {hint}
+      {note && (
+        <p id={`setup-${key}-note`} className="ws-login-hint">
+          {note}
         </p>
       )}
     </div>
@@ -293,7 +302,7 @@ export default function Setup({
             >
               <span>{pad(i + 1)}</span>
               {label(s)}
-              {OPTIONAL.includes(s as Step) && <small>{t('setup.optional')}</small>}
+              {OPTIONAL.includes(s as Step) && !(s === 'oidc' && oidcOnly) && <small>{t('setup.optional')}</small>}
             </li>
           ))}
         </ol>
@@ -317,10 +326,7 @@ export default function Setup({
           <form key="account" className="ws-su-step" onSubmit={createAccount}>
             <div className="ws-su-body">
               {heading(t('setup.accountTitle'))}
-              <p className="ws-quiet">{t('setup.accountHint')}</p>
-              <label htmlFor="setup-token" className="ws-lbl">
-                {t('setup.token')}
-              </label>
+              <SetupLabel label={t('setup.token')} htmlFor="setup-token" help={t('setup.tokenWhy')} />
               <Input
                 id="setup-token"
                 kind="code"
@@ -395,6 +401,22 @@ export default function Setup({
                     value={again}
                     onChange={(e) => setAgain(e.target.value)}
                   />
+                  {/* a password account has a registration to close; the
+                      choice is saved with the next step, skipped or not */}
+                  <div className="mt-4">
+                    <Switch
+                      label={<span className="text-sm font-medium">{t('setup.closeRegistration')}</span>}
+                      aria-describedby="setup-close-hint"
+                      checked={registrationDisabled}
+                      onChange={(e) => {
+                        setRegistrationDisabled(e.target.checked)
+                        sessionSet(CLOSE_KEY, e.target.checked ? '1' : '0')
+                      }}
+                    />
+                    <p id="setup-close-hint" className="ws-login-hint">
+                      {t('setup.closeRegistrationHint')}
+                    </p>
+                  </div>
                 </>
               )}
             </div>
@@ -416,7 +438,8 @@ export default function Setup({
                 {t('setup.oidcReady')}
               </p>
             </div>
-            <SetupFoot>
+            {/* the provider settings stay as typed: a wrong client ID is one field away */}
+            <SetupFoot onBack={() => setOidcReady(false)} error={error}>
               <ButtonLink
                 variant="primary"
                 href="/api/auth/oidc/login?remember=1"
@@ -441,7 +464,7 @@ export default function Setup({
           <form key="oidc" className="ws-su-step" onSubmit={saveOidc}>
             <div className="ws-su-body">
               {heading(t('setup.oidcTitle'))}
-              <p className="ws-quiet">{t(oidcOnly ? 'setup.oidcOnlyHint' : 'setup.oidcHint')}</p>
+              {oidcOnly && <p className="ws-quiet">{t('setup.oidcOnlyHint')}</p>}
               {field(
                 'oidcProviderName',
                 t('settings.oidcProviderName'),
@@ -450,12 +473,13 @@ export default function Setup({
                 t('settings.oidcProviderNameHint'),
               )}
               <div>
-                <span className="ws-lbl-row">
-                  <label htmlFor="setup-oidcIssuer" className="ws-lbl">
-                    {t('settings.oidcIssuer')}
-                  </label>
-                  <EnvBadge show={envLocked('oidcIssuer')} />
-                </span>
+                <SetupLabel
+                  label={t('settings.oidcIssuer')}
+                  htmlFor="setup-oidcIssuer"
+                  help={t('settings.oidcIssuerHint')}
+                  helpId="setup-oidcIssuer-hint"
+                  badge={<EnvBadge show={envLocked('oidcIssuer')} />}
+                />
                 <div className="flex gap-2">
                   <Input
                     id="setup-oidcIssuer"
@@ -467,7 +491,11 @@ export default function Setup({
                     {...bad(true)}
                     aria-describedby={described('setup-oidcIssuer-hint', true)}
                     value={oidc.oidcIssuer}
-                    onChange={(e) => setOidc({ ...oidc, oidcIssuer: e.target.value })}
+                    onChange={(e) => {
+                      // the green line vouched for the address it names, not this one
+                      if (e.target.value !== discovered) setDiscovered('')
+                      setOidc({ ...oidc, oidcIssuer: e.target.value })
+                    }}
                   />
                   <Button
                     className="shrink-0"
@@ -483,19 +511,10 @@ export default function Setup({
                     {t('settings.oidcDiscoverFound', { issuer: discovered })}
                   </p>
                 )}
-                <p id="setup-oidcIssuer-hint" className="ws-login-hint">
-                  {t('settings.oidcIssuerHint')}
-                </p>
               </div>
               <div className="ws-su-2">
-                {field('oidcClientId', t('settings.oidcClientId'), 'text', oidcOnly, t('settings.oidcClientIdHint'))}
-                {field(
-                  'oidcClientSecret',
-                  t('settings.oidcClientSecret'),
-                  'password',
-                  false,
-                  t('settings.oidcClientSecretHint'),
-                )}
+                {field('oidcClientId', t('settings.oidcClientId'), 'text', oidcOnly, t('setup.oidcClientHelp'))}
+                {field('oidcClientSecret', t('settings.oidcClientSecret'), 'password')}
               </div>
               {field(
                 'oidcRedirectUrl',
@@ -513,23 +532,15 @@ export default function Setup({
                   false,
                   t('settings.oidcAdminValuesHint'),
                 )}
-                {field('oidcUserValues', t('settings.oidcUserValues'), 'text', false, t('settings.oidcUserValuesHint'))}
+                {field(
+                  'oidcUserValues',
+                  t('settings.oidcUserValues'),
+                  'text',
+                  false,
+                  t('settings.oidcUserValuesHint'),
+                  t('setup.oidcUserValuesEmpty'),
+                )}
               </div>
-              {/* only meaningful with a password account: OIDC-only has no
-                  password registration to close (and it is off by default) */}
-              {!oidcOnly && (
-                <div className="mt-4">
-                  <Switch
-                    label={<span className="text-sm font-medium">{t('setup.closeRegistration')}</span>}
-                    aria-describedby="setup-close-hint"
-                    checked={registrationDisabled}
-                    onChange={(e) => setRegistrationDisabled(e.target.checked)}
-                  />
-                  <p id="setup-close-hint" className="ws-login-hint">
-                    {t('setup.closeRegistrationHint')}
-                  </p>
-                </div>
-              )}
             </div>
             <SetupFoot
               onBack={
@@ -567,9 +578,6 @@ export default function Setup({
           <section key="done" className="ws-su-step">
             <div className="ws-su-body">
               {heading(t('setup.doneTitle'))}
-              <p className="ws-quiet" role="status">
-                {t('setup.done')}
-              </p>
               {summary && (
                 <ul className="ws-su-sum">
                   {(

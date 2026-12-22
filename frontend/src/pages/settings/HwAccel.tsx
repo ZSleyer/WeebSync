@@ -6,7 +6,8 @@ import { Badge, Button, Row, Rows } from 'fluid-lycoris'
 import { api, type HwCandidate, type HwReport } from '../../api'
 import { copyText } from '../../clipboard'
 import { useVersion } from '../../hooks'
-import { SettingsPanel } from './ui'
+import { LoadGate, SettingsPanel } from './ui'
+import { useHashPanel } from './maintenance'
 import './maintenance.css'
 
 // Hardware transcoding: which encoder the player's transcodes use and, per
@@ -100,9 +101,10 @@ function Fix({ title, hint, code }: { title: string; hint?: string; code: string
 
 export default function HwAccelPanel() {
   const { t } = useTranslation()
+  useHashPanel()
   const qc = useQueryClient()
   const { data: version } = useVersion()
-  const { data } = useQuery<HwReport>({
+  const { data, isError, refetch } = useQuery<HwReport>({
     queryKey: ['adminHwaccel'],
     queryFn: () => api.get('/api/admin/hwaccel'),
     // a probe that someone else started: follow it until it is done
@@ -112,7 +114,7 @@ export default function HwAccelPanel() {
     mutationFn: () => api.post<HwReport>('/api/admin/hwaccel/probe'),
     onSuccess: (r) => qc.setQueryData(['adminHwaccel'], r),
   })
-  if (!data) return null
+  if (!data) return <LoadGate error={isError} onRetry={() => void refetch()} />
 
   const busy = probe.isPending || data.probing
   const choice = data.choice

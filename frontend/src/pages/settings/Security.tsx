@@ -1,12 +1,14 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Badge, Button, Input, Row, RowAction, Rows, Select, SettingsField } from 'fluid-lycoris'
 import { api } from '../../api'
 import { useConfirm } from '../../components/confirm'
 import { UnsavedGuard } from '../../hooks/useUnsavedGuard'
-import { SaveBar, useSettingsForm, type SettingsState } from './useSettingsForm'
+import { FieldIssue, SaveBar, useSettingsForm, type SettingsState } from './useSettingsForm'
 import { EnvChip, ListSetting, LoadGate, SecretSetting, SettingsPanel, SwitchSetting, TextSetting } from './ui'
+import { useHashPanel } from './maintenance'
 import Users from './Users'
 import { copyText } from '../../clipboard'
 import './security.css'
@@ -23,22 +25,31 @@ export const linesToCsv = (lines: string) => lines.split('\n').join(',')
 
 export default function Security() {
   const { t } = useTranslation()
-  const { form, set, save, saved, locked, dirty, reset, clearSecret, isError, refetch } = useSettingsForm()
+  useHashPanel()
+  const { form, set, save, saved, locked, dirty, issue, reset, clearSecret, isError, refetch } = useSettingsForm()
   const modeId = useId()
   const issuerId = useId()
 
-  const [discovered, setDiscovered] = useState('')
+  // the outcome of the last discovery: what it found, or why it failed
+  const [found, setFound] = useState('')
+  const [discoverError, setDiscoverError] = useState('')
+  const [discovering, setDiscovering] = useState(false)
   const discover = async () => {
     if (!form?.oidcIssuer) return
-    setDiscovered('')
+    setFound('')
+    setDiscoverError('')
+    setDiscovering(true)
     try {
       const out = await api.post<{ issuer: string }>('/api/auth/oidc/discover', { url: form.oidcIssuer })
       set('oidcIssuer', out.issuer)
-      setDiscovered(t('settings.oidcDiscoverFound', { issuer: out.issuer }))
+      setFound(t('settings.oidcDiscoverFound', { issuer: out.issuer }))
     } catch (err) {
-      setDiscovered(err instanceof Error ? err.message : t('app.error'))
+      setDiscoverError(err instanceof Error ? err.message : t('app.error'))
+    } finally {
+      setDiscovering(false)
     }
   }
+  const issuerIssue = issue('oidcIssuer') ?? (discoverError || undefined)
 
   if (!form) return <LoadGate error={isError} onRetry={() => refetch()} />
 
@@ -51,6 +62,8 @@ export default function Security() {
           <Select
             id={modeId}
             wrapperClassName="max-w-sm"
+            aria-invalid={issue('authMode') ? true : undefined}
+            aria-describedby={issue('authMode') ? modeId + 'i' : undefined}
             value={form.authMode}
             onChange={(e) => set('authMode', e.target.value as SettingsState['authMode'])}
           >
@@ -62,22 +75,28 @@ export default function Security() {
               {t('settings.authModeOidcAuto')}
             </option>
           </Select>
+          <FieldIssue id={modeId + 'i'} msg={issue('authMode')} />
         </SettingsField>
         <SwitchSetting
           label={t('settings.registrationDisabled')}
           checked={form.registrationDisabled}
           onChange={(v) => set('registrationDisabled', v)}
         />
+      </SettingsPanel>
+
+      <SettingsPanel id="network" title={t('settings.network')}>
         <ListSetting
           label={t('settings.trustedNetworks')}
-          hint={t('settings.trustedNetworksHint')}
+          hint={`${t('settings.trustedNetworksHint')} ${t('settings.trustedNetworksNote')}`}
+          issue={issue('trustedNetworks')}
           placeholder={'192.168.0.0/16\n10.0.0.0/8'}
           value={csvToLines(form.trustedNetworks)}
           onChange={(v) => set('trustedNetworks', linesToCsv(v))}
         />
         <ListSetting
           label={t('settings.trustedProxies')}
-          hint={t('settings.trustedProxiesHint')}
+          hint={`${t('settings.trustedProxiesHint')} ${t('settings.trustedProxiesNote')}`}
+          issue={issue('trustedProxies')}
           env={locked('trustedProxies')}
           placeholder={'172.30.0.0/16'}
           value={csvToLines(form.trustedProxies)}
@@ -86,13 +105,14 @@ export default function Security() {
         <SwitchSetting
           label={t('settings.forceHttps')}
           hint={t('settings.forceHttpsHint')}
+          note={t('settings.forceHttpsNote')}
           env={locked('forceHttps')}
           checked={form.forceHttps}
           onChange={(v) => set('forceHttps', v)}
         />
         <SwitchSetting
           label={t('settings.geoipEnabled')}
-          hint={t('settings.geoipEnabledHint')}
+          hint={`${t('settings.geoipEnabledHint')} ${t('settings.geoipEnabledNote')}`}
           checked={form.geoipEnabled}
           onChange={(v) => set('geoipEnabled', v)}
         />
@@ -101,6 +121,7 @@ export default function Security() {
       <SettingsPanel
         id="oidc"
         title={t('settings.oidc')}
+        desc={`${t('settings.oidcAdminHint')} ${t('settings.oidcMigrationHint')}`}
         badge={
           <Badge tone={form.oidcEnabled ? 'ok' : 'neutral'}>
             {form.oidcEnabled ? t('settings.oidcActive') : t('settings.oidcInactive')}
@@ -109,7 +130,6 @@ export default function Security() {
       >
         <TextSetting
           label={t('settings.oidcProviderName')}
-          hint={t('settings.oidcProviderNameHint')}
           env={locked('oidcProviderName')}
           placeholder="Authentik"
           value={form.oidcProviderName}
@@ -119,7 +139,6 @@ export default function Security() {
           label={t('settings.oidcIssuer')}
           htmlFor={issuerId}
           badge={<EnvChip show={locked('oidcIssuer')} />}
-          hint={discovered ? <span role="status">{discovered}</span> : undefined}
         >
           <span className="flex gap-2">
             <Input
@@ -129,12 +148,26 @@ export default function Security() {
               placeholder="https://auth.example.com/application/o/weebsync/"
               value={form.oidcIssuer}
               readOnly={locked('oidcIssuer')}
-              onChange={(e) => set('oidcIssuer', e.target.value)}
+              aria-invalid={issuerIssue ? true : undefined}
+              aria-describedby={issuerIssue ? issuerId + 'i' : undefined}
+              onChange={(e) => {
+                setFound('')
+                setDiscoverError('')
+                set('oidcIssuer', e.target.value)
+              }}
             />
-            <Button className="shrink-0" disabled={!form.oidcIssuer || locked('oidcIssuer')} onClick={discover}>
-              {t('settings.oidcDiscover')}
+            <Button
+              className="shrink-0"
+              disabled={!form.oidcIssuer || locked('oidcIssuer') || discovering}
+              onClick={discover}
+            >
+              {discovering ? t('settings.oidcDiscovering') : t('settings.oidcDiscover')}
             </Button>
           </span>
+          <FieldIssue id={issuerId + 'i'} msg={issuerIssue} />
+          <p role="status" className="t-sf-h empty:hidden">
+            {found}
+          </p>
         </SettingsField>
         <div className="sf-2">
           <TextSetting
@@ -168,11 +201,12 @@ export default function Security() {
           mono
           placeholder="groups"
           value={form.oidcClaim}
+          issue={issue('oidcClaim')}
           onChange={(v) => set('oidcClaim', v)}
         />
         <ListSetting
           label={t('settings.oidcAdminValues')}
-          hint={t('settings.oidcAdminValuesHint')}
+          note={t('settings.oidcAdminValuesNote')}
           env={locked('oidcAdminValues')}
           placeholder="admins"
           value={csvToLines(form.oidcAdminValues)}
@@ -180,31 +214,17 @@ export default function Security() {
         />
         <ListSetting
           label={t('settings.oidcUserValues')}
-          hint={t('settings.oidcUserValuesHint')}
+          note={t('settings.oidcUserValuesNote')}
           env={locked('oidcUserValues')}
           placeholder="users"
           value={csvToLines(form.oidcUserValues)}
           onChange={(v) => set('oidcUserValues', linesToCsv(v))}
         />
-        <p className="sf-note">{t('settings.oidcAdminHint')}</p>
-        <p className="sf-note">{t('settings.oidcMigrationHint')}</p>
         {form.oidcError && (
           <p className="sf-issue mt-2" role="alert">
             {form.oidcError}
           </p>
         )}
-      </SettingsPanel>
-      <SettingsPanel title={t('settings.instance')}>
-        <TextSetting
-          label={t('settings.baseUrl')}
-          hint={t('settings.baseUrlHint')}
-          env={locked('baseUrl')}
-          mono
-          type="url"
-          placeholder="https://weebsync.example.com"
-          value={form.baseUrl}
-          onChange={(v) => set('baseUrl', v)}
-        />
       </SettingsPanel>
       <ApiTokenSection />
       <RateLimitSection />
@@ -258,6 +278,7 @@ export function ApiTokenSection() {
 
   return (
     <SettingsPanel
+      id="api-token"
       title={t('settings.apiTokenTitle')}
       badge={
         <Badge tone={isSet ? 'ok' : 'neutral'}>
@@ -267,7 +288,11 @@ export function ApiTokenSection() {
       desc={t('settings.apiTokenHint')}
     >
       {token && (
-        <SettingsField label={t('settings.apiTokenShowOnce')} htmlFor={tokenId}>
+        <SettingsField
+          label={t('settings.apiTokenShowOnce')}
+          htmlFor={tokenId}
+          note={<code className="font-mono">Authorization: Bearer &lt;token&gt;</code>}
+        >
           <span className="flex gap-2">
             <Input
               id={tokenId}
@@ -281,13 +306,12 @@ export function ApiTokenSection() {
               {t('settings.apiTokenCopy')}
             </Button>
           </span>
-          {copied && (
-            <p className={`t-sf-h ${copied === 'ok' ? 'text-ok' : 'text-warn'}`} role="status">
-              {copied === 'ok' ? t('settings.apiTokenCopied') : t('settings.apiTokenCopyFailed')}
-            </p>
-          )}
         </SettingsField>
       )}
+      {/* mounted before its text so the copy result is announced */}
+      <p role="status" className={`t-sf-h empty:hidden ${copied === 'fail' ? 'text-warn' : 'text-ok'}`}>
+        {copied && (copied === 'ok' ? t('settings.apiTokenCopied') : t('settings.apiTokenCopyFailed'))}
+      </p>
       <div className="sf-acts">
         <Button
           size="sm"
@@ -319,6 +343,11 @@ export function ApiTokenSection() {
           {error}
         </p>
       )}
+      <p className="t-sf-h">
+        <Link className="t-link" to="/settings/integrations#homeassistant">
+          {t('settings.linkHomeAssistant')}
+        </Link>
+      </p>
     </SettingsPanel>
   )
 }
@@ -352,7 +381,7 @@ export function RateLimitSection() {
 
   const list = ips ?? []
   return (
-    <SettingsPanel id="ratelimit" title={t('settings.rateLimit')} desc={t('settings.rateLimitHint')}>
+    <SettingsPanel id="ratelimit" title={t('settings.rateLimit')}>
       {list.length === 0 ? (
         <p className="sf-note">{t('settings.rateLimitEmpty')}</p>
       ) : (
@@ -368,21 +397,23 @@ export function RateLimitSection() {
                 }
                 trailing={
                   <RowAction
-                    aria-label={`${t('settings.rateLimitUnblock')}: ${s.ip}`}
+                    aria-label={`${t(s.blocked ? 'settings.rateLimitUnblock' : 'settings.rateLimitClear')}: ${s.ip}`}
                     disabled={reset.isPending}
                     onClick={() => reset.mutate(s.ip)}
                   >
-                    {t('settings.rateLimitUnblock')}
+                    {t(s.blocked ? 'settings.rateLimitUnblock' : 'settings.rateLimitClear')}
                   </RowAction>
                 }
               />
             ))}
           </Rows>
-          <div className="sf-acts">
-            <Button size="sm" disabled={resetAll.isPending} onClick={() => resetAll.mutate()}>
-              {t('settings.rateLimitUnblockAll')}
-            </Button>
-          </div>
+          {list.length > 1 && (
+            <div className="sf-acts">
+              <Button size="sm" disabled={resetAll.isPending} onClick={() => resetAll.mutate()}>
+                {t(list.some((s) => s.blocked) ? 'settings.rateLimitUnblockAll' : 'settings.rateLimitClearAll')}
+              </Button>
+            </div>
+          )}
         </>
       )}
       {error && (

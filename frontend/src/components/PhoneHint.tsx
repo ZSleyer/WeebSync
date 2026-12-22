@@ -1,14 +1,10 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Smartphone } from 'lucide-react'
 import { Button } from 'fluid-lycoris'
 import makeQR from 'qrcode-generator'
-import { api, type Tips as TipsState } from '../api'
 import { copyText } from '../clipboard'
 import { useToast } from './toast'
-
-const KEY = 'mobile-ui'
 
 /** The modules of a QR code for `text`, as one SVG path in module units. */
 export function qrPath(text: string): { size: number; d: string } {
@@ -24,27 +20,14 @@ export function qrPath(text: string): { size: number; d: string } {
 /**
  * The way onto the phone, at the foot of the sidebar instead of a banner over
  * every page: a line that opens a QR code of this address, to scan, open and
- * install. Closing it for good is the same one-time hint the server remembers,
- * so it stays gone on every device.
+ * install. It is one quiet line and stays, so the way is never lost.
  */
 export default function PhoneHint() {
   const { t } = useTranslation()
-  const qc = useQueryClient()
   const toast = useToast()
-  const { data } = useQuery({
-    queryKey: ['tips'],
-    queryFn: () => api.get<TipsState>('/api/auth/tips'),
-    staleTime: Infinity,
-  })
   const url = window.location.origin
   const qr = useMemo(() => qrPath(url), [url])
-  if (!data || data.dismissed.includes(KEY)) return null
 
-  const dismiss = () => {
-    document.getElementById('phone-hint')?.hidePopover()
-    qc.setQueryData<TipsState>(['tips'], (d) => ({ dismissed: [...(d?.dismissed ?? []), KEY] }))
-    api.post('/api/auth/tips/dismiss', { key: KEY }).catch(() => {})
-  }
   const copy = () =>
     copyText(url).then((ok) =>
       toast(ok ? { message: t('files.pathCopied') } : { message: t('files.copyFailed'), error: true }),
@@ -77,9 +60,6 @@ export default function PhoneHint() {
             {t('tips.copy')}
           </Button>
         </div>
-        <button type="button" onClick={dismiss} className="mt-2 min-h-6 text-xs text-t-muted hover:text-t-primary">
-          {t('tips.phoneOff')}
-        </button>
       </div>
     </>
   )

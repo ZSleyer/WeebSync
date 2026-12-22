@@ -29,6 +29,19 @@ describe('AdminGate with blocked storage', () => {
     )
     await waitFor(() => expect(read).toHaveBeenCalled())
     expect(screen.queryByText('route error')).toBeNull()
-    expect(document.querySelector('.app-shell')).not.toBeNull()
+    await waitFor(() => expect(document.querySelector('.app-shell')).not.toBeNull())
+  })
+
+  it('shows the loading screen while the settings are pending', () => {
+    vi.stubGlobal('matchMedia', () => media)
+    vi.spyOn(api, 'get').mockReturnValue(new Promise(() => {}))
+    const router = createMemoryRouter([{ path: '*', element: <AdminGate email="a@b.c" /> }], { initialEntries: ['/'] })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    expect(document.querySelector('.app-shell')).toBeNull()
+    expect(document.querySelector('.min-h-dvh')).not.toBeNull()
   })
 })

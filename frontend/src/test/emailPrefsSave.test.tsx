@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
 import Notifications from '../pages/settings/Notifications'
 import { api } from '../api'
 
@@ -28,9 +29,11 @@ describe('e-mail categories', () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({})
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
-      <QueryClientProvider client={qc}>
-        <Notifications />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <Notifications />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     await screen.findByLabelText('settings.catByEmail settings.emailCat_a')
     const mailSwitch = (cat: string) =>

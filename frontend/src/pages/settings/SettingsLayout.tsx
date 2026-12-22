@@ -1,8 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import {
   Bell,
-  BookOpen,
-  Download,
   HardDrive,
   Info,
   Link2,
@@ -44,15 +42,12 @@ const MATCHING: SectionItem = {
   icon: Link2,
   hint: 'settings.hub.matching',
 }
-// a page of its own, linked from here and from the sidebar
-const RULES: SectionItem = { to: '/rules', key: 'settings.nav.rules', icon: BookOpen, hint: 'settings.hub.rules' }
 const CONNECTIONS: SectionItem[] = [{ to: 'servers', key: 'nav.servers', icon: Server, hint: 'settings.hub.servers' }]
 // where the data comes from besides the servers: admin only
 const INTEGRATIONS: SectionItem[] = [
   { to: 'integrations', key: 'settings.nav.integrations', icon: Plug, hint: 'settings.hub.integrations' },
 ]
 const SYSTEM: SectionItem[] = [
-  { to: 'downloads', key: 'settings.nav.downloads', icon: Download, hint: 'settings.hub.downloads' },
   { to: 'playback', key: 'settings.nav.playback', icon: MonitorPlay, hint: 'settings.hub.playback' },
   { to: 'security', key: 'settings.nav.security', icon: Shield, hint: 'settings.hub.security' },
   { to: 'jobs', key: 'settings.nav.jobs', icon: ListChecks, hint: 'settings.hub.jobs' },
@@ -61,24 +56,46 @@ const SYSTEM: SectionItem[] = [
 const ABOUT: SectionItem = { to: 'about', key: 'settings.nav.about', icon: Info, hint: 'settings.hub.about' }
 
 // Panels inside a section that a search lands on directly. Each shows only
-// while its section is in the menu, so a user never finds an admin panel.
-export const PANELS = [
+// while its section is in the menu, and one marked admin only to admins, so a
+// user never finds an admin panel in a section everybody has.
+export const PANELS: { to: string; key?: string; label?: string; admin?: boolean }[] = [
   { to: 'security#users', key: 'settings.search.users' },
+  { to: 'security#network', key: 'settings.network' },
+  { to: 'security#api-token', key: 'settings.apiTokenTitle', admin: true },
+  { to: 'security#ratelimit', key: 'settings.rateLimit' },
+  { to: 'account#password', key: 'account.passwordTitle' },
+  { to: 'account#passkeys', key: 'account.passkeyTitle' },
+  { to: 'account#totp', key: 'account.totpTitle' },
+  { to: 'account#sessions', key: 'account.sessionsTitle' },
   { to: 'account#devices', key: 'devices.title' },
-  { to: 'integrations#anilist', label: 'AniList' },
-  { to: 'integrations#tmdb', label: 'TMDB' },
+  { to: 'account#anilist', key: 'settings.search.anilistAccount' },
+  { to: 'account#tmdb', key: 'settings.search.tmdbAccount' },
+  { to: 'sync#targets', key: 'rename.template' },
+  { to: 'sync#transfer', key: 'dash.globalLimit' },
+  { to: 'matching#rules', key: 'servers.rules' },
+  { to: 'servers#local-color', key: 'servers.localColor' },
+  { to: 'integrations#anilist', key: 'settings.anilistOwnApp' },
+  { to: 'integrations#tmdb', key: 'settings.tmdbApiKey' },
   { to: 'integrations#tvdb', label: 'TVDB' },
   { to: 'integrations#animeschedule', label: 'AnimeSchedule' },
   { to: 'integrations#plex', key: 'settings.plex' },
+  { to: 'integrations#jellyfin', label: 'Jellyfin' },
+  { to: 'integrations#arr', label: 'Sonarr / Radarr' },
   { to: 'integrations#ai', key: 'settings.ai' },
   { to: 'integrations#homeassistant', key: 'settings.homeAssistant' },
-  { to: 'integrations#email', key: 'settings.email' },
+  { to: 'notifications#email', key: 'settings.email', admin: true },
   { to: 'playback#hardware', key: 'settings.hw.title' },
   { to: 'jobs#log', key: 'settings.jobs.logs.title' },
   { to: 'data#import', key: 'legacy.title' },
 ]
 
+/** A menu row, or a panel inside a section that a search hit stands for. */
+export interface SettingsItem extends SectionItem {
+  panel?: boolean
+}
+
 export interface SettingsGroup extends SectionGroup {
+  items: SettingsItem[]
   /** every entry is for admins: the group carries an Admin chip */
   admin?: boolean
 }
@@ -88,7 +105,12 @@ export interface SettingsGroup extends SectionGroup {
  * the panels (a provider, the users) whose name does, under their section's
  * group. Folded for case and accents, so "uber" finds "Über".
  */
-export function filterGroups(groups: SettingsGroup[], query: string, t: (key: string) => string): SettingsGroup[] {
+export function filterGroups(
+  groups: SettingsGroup[],
+  query: string,
+  t: (key: string) => string,
+  admin = false,
+): SettingsGroup[] {
   const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase()
   const needle = fold(query.trim())
   if (!needle) return groups
@@ -97,11 +119,13 @@ export function filterGroups(groups: SettingsGroup[], query: string, t: (key: st
     .map((g) => ({
       ...g,
       items: g.items.flatMap((i) => {
-        const own = has(`${t(i.key)} ${i.hint ? t(i.hint) : ''}`) ? [i] : []
-        const panels = PANELS.filter((p) => p.to.split('#')[0] === i.to)
+        const panels = PANELS.filter((p) => (admin || !p.admin) && p.to.split('#')[0] === i.to)
           .map((p) => ({ p, title: p.label ?? t(p.key!) }))
           .filter(({ title }) => has(title))
           .map(({ p, title }) => ({ ...i, to: p.to, key: title, hint: i.key, panel: true }))
+        // a section whose own name does not hold the query is not listed on
+        // top of the panel it was found by
+        const own = has(`${t(i.key)} ${i.hint && !panels.length ? t(i.hint) : ''}`) ? [i] : []
         return [...own, ...panels]
       }),
     }))
@@ -122,14 +146,14 @@ export function useSettingsGroups(): SettingsGroup[] {
   const about = { ...ABOUT, alert: !!update }
   return [
     { label: 'settings.groupYou', items: YOU },
-    { label: 'settings.groupLibrary', items: admin ? [SYNC, MATCHING, RULES] : [SYNC, RULES] },
+    { label: 'settings.groupLibrary', items: admin ? [SYNC, MATCHING] : [SYNC] },
     { label: 'settings.groupConnections', items: admin ? [...CONNECTIONS, ...INTEGRATIONS] : CONNECTIONS },
     { label: 'settings.groupSystem', items: admin ? [...SYSTEM, about] : [about], admin },
   ]
 }
 
-// Who is signed in and how, and the way out: at the top of the settings
-// menu on a phone and on a desktop (the sidebar has no logout of its own).
+// Who is signed in and how, and the way out: at the top of the phone's
+// settings hub. A desktop has the same in the sidebar's account menu.
 export function AccountCard() {
   const { t } = useTranslation()
   const { data: user } = useAuth()
@@ -154,9 +178,10 @@ export function AccountCard() {
 }
 
 // The menu of sections: per group a quiet heading, then one row per section
-// with its icon tile, name and hint. A row on a phone, a compact link with
-// the current one tinted on a desktop.
-function SettingsMenu({ groups, onPick }: { groups: SettingsGroup[]; onPick?: () => void }) {
+// with its icon tile, name and, on a phone, its hint. A compact link with the
+// current one tinted on a desktop, where a hit inside a section still names
+// its section.
+function SettingsMenu({ groups, hints, onPick }: { groups: SettingsGroup[]; hints: boolean; onPick?: () => void }) {
   const { t } = useTranslation()
   const base = useId()
   return (
@@ -176,7 +201,7 @@ function SettingsMenu({ groups, onPick }: { groups: SettingsGroup[]; onPick?: ()
                   </span>
                   <span className="t">
                     <strong>{t(i.key)}</strong>
-                    {i.hint && <span>{t(i.hint)}</span>}
+                    {i.hint && (hints || i.panel) && <span>{t(i.hint)}</span>}
                   </span>
                   {i.alert && <span className="dot" aria-label={t('settings.updateDot')} role="img" />}
                 </NavLink>
@@ -190,10 +215,11 @@ function SettingsMenu({ groups, onPick }: { groups: SettingsGroup[]; onPick?: ()
 }
 
 // The search over the menu: it narrows the menu in place.
-function SettingsSearch({ groups }: { groups: SettingsGroup[] }) {
+function SettingsSearch({ groups, hints }: { groups: SettingsGroup[]; hints: boolean }) {
   const { t } = useTranslation()
+  const admin = !!useAuth().data?.isAdmin
   const [q, setQ] = useState('')
-  const shown = filterGroups(groups, q, t)
+  const shown = filterGroups(groups, q, t, admin)
   return (
     <>
       <label className="set-q">
@@ -213,7 +239,7 @@ function SettingsSearch({ groups }: { groups: SettingsGroup[] }) {
         />
       </label>
       {shown.length > 0 ? (
-        <SettingsMenu groups={shown} onPick={() => setQ('')} />
+        <SettingsMenu groups={shown} hints={hints} onPick={() => setQ('')} />
       ) : (
         <p className="set-none" role="status">
           {t('settings.search.none')}
@@ -233,7 +259,7 @@ export function SettingsHub() {
   return (
     <div className="set-side">
       <AccountCard />
-      <SettingsSearch groups={groups} />
+      <SettingsSearch groups={groups} hints />
     </div>
   )
 }
@@ -261,8 +287,7 @@ export default function SettingsLayout() {
       <div className="set-wrap">
         {/* the desktop's side column; a phone shows the same in the hub */}
         <div className="set-side set-side--desk">
-          <AccountCard />
-          <SettingsSearch groups={groups} />
+          <SettingsSearch groups={groups} hints={false} />
         </div>
         <div className="set-main">
           {section && <h2 className="sr-only">{section}</h2>}

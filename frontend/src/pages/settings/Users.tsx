@@ -78,16 +78,22 @@ export default function Users() {
   })
 
   // how accounts sign in and where their role comes from: the instance's
-  // mode, the API has no per-account method
+  // mode, the API has no per-account method, so it is said once for the list
   const via = passwordMode
     ? t('settings.usersViaPassword')
     : t('settings.usersViaOidc', { name: settings?.oidcProviderName || 'OIDC' })
-  const role = rolesManagedByOidc
-    ? t('settings.usersRoleFromGroup', { groups: settings?.oidcAdminValues.split(',').join(', ') })
-    : ''
 
   return (
-    <SettingsPanel id="users" title={t('settings.users')}>
+    <SettingsPanel
+      id="users"
+      title={t('settings.users')}
+      desc={settings ? t('settings.usersDesc', { via }) : undefined}
+      note={
+        rolesManagedByOidc
+          ? t('settings.rolesManagedByOidc', { groups: settings?.oidcAdminValues.split(',').join(', ') })
+          : undefined
+      }
+    >
       <Rows>
         {(users ?? []).map((u) => (
           <Row
@@ -103,7 +109,6 @@ export default function Users() {
                 {!u.approved && <Badge tone="warn">{t('settings.usersPending')}</Badge>}
               </span>
             }
-            sub={[via, role].filter(Boolean).join(' · ')}
             trailing={
               <span className="ws-user-acts">
                 {!u.approved && (
@@ -115,7 +120,7 @@ export default function Users() {
                     {t('settings.usersApprove')}
                   </RowAction>
                 )}
-                {!rolesManagedByOidc && (
+                {settings && !rolesManagedByOidc && (
                   <RowAction
                     aria-label={`${u.isAdmin ? t('settings.usersRemoveAdmin') : t('settings.usersMakeAdmin')}: ${u.email}`}
                     disabled={toggle.isPending}
@@ -165,8 +170,7 @@ export default function Users() {
           />
         ))}
       </Rows>
-      {rolesManagedByOidc && <p className="sf-note">{t('settings.rolesManagedByOidc')}</p>}
-      {settings && !passwordMode ? (
+      {!settings ? null : !passwordMode ? (
         <p className="sf-note">{t('settings.usersOidcOnly')}</p>
       ) : (
         <form

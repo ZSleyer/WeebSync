@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { AlertTriangle, Check, FileJson, Upload } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Button, ButtonLabel, Field, Input, Select } from 'fluid-lycoris'
+import { Button, ButtonLabel, Field, Help, Input, Select } from 'fluid-lycoris'
 import { api, type ServerInfo } from '../api'
 import PathInput from './PathInput'
 
@@ -68,6 +68,9 @@ export default function LegacyImport({
   const [cfg, setCfg] = useState<unknown>(null)
   const [plan, setPlan] = useState<LegacyPlan | null>(null)
   const [localRoot, setLocalRoot] = useState('')
+  // the root the shown plan was converted with: the paths in it are only as
+  // new as this, whatever the field says by now
+  const [planRoot, setPlanRoot] = useState('')
   const [serverId, setServerId] = useState(0) // 0 = create a new one
   const [password, setPassword] = useState('')
   const [skipped, setSkipped] = useState<Record<string, boolean>>({})
@@ -85,6 +88,7 @@ export default function LegacyImport({
     try {
       const p = await api.post<LegacyPlan>('/api/import/legacy', { config, dryRun: true, localRoot: root })
       setPlan(p)
+      setPlanRoot(root)
     } catch (e) {
       setError(e instanceof Error ? e.message : t('app.error'))
     } finally {
@@ -109,6 +113,12 @@ export default function LegacyImport({
   const commit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!plan) return
+    // a folder typed but not applied: convert again and stop, so the paths
+    // that would be written are the ones in front of the user
+    if (localRoot !== planRoot) {
+      await preview(cfg, localRoot)
+      return
+    }
     const fd = new FormData(e.currentTarget)
     setBusy(true)
     setError('')
@@ -174,26 +184,30 @@ export default function LegacyImport({
   if (!plan) {
     return (
       <div className="mt-2">
-        <p className="mb-1 text-sm text-t-secondary">{t('legacy.intro')}</p>
-        <p className="mb-4 text-xs text-t-muted">
-          {t('legacy.upstreamNote')}{' '}
-          <a className="underline hover:text-accent" href={UPSTREAM_URL} target="_blank" rel="noreferrer noopener">
-            {UPSTREAM_URL.replace('https://', '')}
-          </a>
-        </p>
         {errorBox}
-        {/* the real input is sr-only, so mirror its focus ring onto the label */}
-        <ButtonLabel variant="primary">
-          <Upload aria-hidden size="1em" className="mr-2" />
-          {t('legacy.pickFile')}
-          <input
-            type="file"
-            accept="application/json,.json"
-            className="sr-only"
-            onChange={(e) => e.target.files?.[0] && pickFile(e.target.files[0])}
-          />
-        </ButtonLabel>
-        <p className="mt-2 text-xs text-t-muted">{t('legacy.pickFileHint')}</p>
+        <div className="flex items-center gap-2">
+          {/* the real input is sr-only, so mirror its focus ring onto the label */}
+          <ButtonLabel variant="primary">
+            <Upload aria-hidden size="1em" className="mr-2" />
+            {t('legacy.pickFile')}
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              onChange={(e) => e.target.files?.[0] && pickFile(e.target.files[0])}
+            />
+          </ButtonLabel>
+          <Help about={t('legacy.title')}>
+            <span className="block">{t('legacy.intro')}</span>
+            <span className="mt-1 block">{t('legacy.pickFileHint')}</span>
+            <span className="mt-1 block">
+              {t('legacy.upstreamNote')}{' '}
+              <a className="underline" href={UPSTREAM_URL} target="_blank" rel="noreferrer noopener">
+                {UPSTREAM_URL.replace('https://', '')}
+              </a>
+            </span>
+          </Help>
+        </div>
       </div>
     )
   }
@@ -367,7 +381,7 @@ export default function LegacyImport({
           {t('legacy.restart')}
         </Button>
         <Button type="submit" variant="primary" disabled={busy}>
-          {t('legacy.commit')}
+          {localRoot !== planRoot ? t('legacy.applyRoot') : t('legacy.commit')}
         </Button>
       </div>
     </form>

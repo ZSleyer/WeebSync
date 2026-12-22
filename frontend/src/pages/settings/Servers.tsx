@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router'
 import { Plus, Server, ShieldAlert } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, Button, Field, Input, RowAction, Select, SettingsField } from 'fluid-lycoris'
+import { Badge, Button, Field, Help, Input, Select } from 'fluid-lycoris'
 import { api, keyConflictOf, type KeyConflict, type ServerInfo } from '../../api'
 import { useConfirm } from '../../components/confirm'
 import { BackLink } from '../../components/BackLink'
@@ -16,6 +16,7 @@ import HostKeyPrompt from '../../components/HostKeyPrompt'
 import { useAuth } from '../../hooks'
 import { DetectedMarks } from './DetectedMarks'
 import { SettingsPanel } from './ui'
+import { useHashPanel } from './maintenance'
 import { ScopeRules } from './Matching'
 import { SERVER_ICONS, ServerIcon } from '../../components/serverIcon'
 import {
@@ -30,6 +31,7 @@ import {
 
 export default function Servers() {
   const { t } = useTranslation()
+  useHashPanel()
   const confirm = useConfirm()
   const qc = useQueryClient()
   const { data: user } = useAuth()
@@ -50,11 +52,8 @@ export default function Servers() {
   // trusts anything - the user reviews old/new fingerprints and accepts or
   // rejects explicitly
   const [keyConflict, setKeyConflict] = useState<Record<number, KeyConflict | undefined>>({})
-  // where the check ran: the review shows up there, on the card or in the key list
-  const [checkedIn, setCheckedIn] = useState<Record<number, 'card' | 'keys'>>({})
 
-  const test = async (id: number, where: 'card' | 'keys' = 'card') => {
-    setCheckedIn((m) => ({ ...m, [id]: where }))
+  const test = async (id: number) => {
     setTestResult((r) => ({ ...r, [id]: '…' }))
     setKeyConflict((m) => ({ ...m, [id]: undefined }))
     try {
@@ -84,7 +83,6 @@ export default function Servers() {
       <Badge tone="err">{t('servers.failed')}</Badge>
     )
   }
-  const sftp = servers.filter((s) => s.protocol === 'sftp')
   const ftp = servers.filter((s) => s.protocol === 'ftp')
 
   return (
@@ -113,7 +111,8 @@ export default function Servers() {
       )}
       {/* an admin finds the marks WeebSync set with the index and the matches */}
       {!user?.isAdmin && <DetectedMarks />}
-      <SettingsPanel title={t('nav.servers')}>
+      {/* a phone has the name in its app bar already */}
+      <SettingsPanel title={<span className="max-lg:sr-only">{t('nav.servers')}</span>}>
         {servers.length === 0 && <p className="sf-note">{t('servers.none')}</p>}
         {servers.map((s) => (
           <article key={s.id} className="srv" aria-labelledby={`srv-${s.id}`}>
@@ -129,12 +128,16 @@ export default function Servers() {
               </div>
               <span aria-live="polite">{status(s.id)}</span>
             </div>
-            {/* plain FTP is gone and such a server cannot connect any more: the card
-                says so, since a server set up long ago never opens the form again */}
-            {s.protocol === 'ftp' && (
-              <p className="sf-note text-warn" role="note">
-                {t('servers.ftpDeprecated')}
-              </p>
+            {/* the key WeebSync trusts for this server; a check that meets another one asks right below */}
+            {s.protocol === 'sftp' && (
+              <details className="srv-key">
+                <summary>
+                  {t('servers.hostKeys')}
+                  {!s.hostKey && <span className="text-warn"> · {t('servers.hostKeyNone')}</span>}
+                </summary>
+                <p>{t('servers.hostKeysHint')}</p>
+                {s.hostKey && <code className="block font-mono text-ctl-sm break-all text-t-muted">{s.hostKey}</code>}
+              </details>
             )}
             <div className="sf-acts">
               {s.protocol === 'ftp' && (
@@ -165,7 +168,7 @@ export default function Servers() {
                 {testResult[s.id]}
               </p>
             )}
-            {keyConflict[s.id] && checkedIn[s.id] !== 'keys' && (
+            {keyConflict[s.id] && (
               <HostKeyPrompt
                 className="mt-2"
                 serverId={s.id}
@@ -187,56 +190,7 @@ export default function Servers() {
         </div>
       </SettingsPanel>
 
-      {/* every SFTP server's pinned key in one place: a check shows a changed
-          key as the old and the new fingerprint, to accept or reject */}
-      {sftp.length > 0 && (
-        <SettingsPanel title={t('servers.hostKeys')} desc={t('servers.hostKeysHint')}>
-          <ul className="t-rows">
-            {sftp.map((s) => (
-              <li key={s.id} className="t-row">
-                <div className="t-row-in">
-                  <div className="t-row-t">
-                    <strong>{s.name}</strong>
-                    {s.hostKey ? (
-                      <code className="block font-mono text-ctl-sm break-all text-t-muted">{s.hostKey}</code>
-                    ) : (
-                      <span className="text-warn">{t('servers.hostKeyNone')}</span>
-                    )}
-                  </div>
-                  {checkedIn[s.id] === 'keys' && testResult[s.id] === 'ok' && (
-                    <Badge tone="ok">{t('servers.hostKeySame')}</Badge>
-                  )}
-                  <RowAction onClick={() => test(s.id, 'keys')}>{t('servers.hostKeyCheck')}</RowAction>
-                </div>
-                {/* an unreachable host is no key question: say so here, where the check ran */}
-                {checkedIn[s.id] === 'keys' &&
-                  !keyConflict[s.id] &&
-                  testResult[s.id] &&
-                  testResult[s.id] !== 'ok' &&
-                  testResult[s.id] !== '…' && (
-                    <p className="sf-issue mb-3 wrap-anywhere" role="alert">
-                      {testResult[s.id]}
-                    </p>
-                  )}
-                {checkedIn[s.id] === 'keys' && keyConflict[s.id] && (
-                  <HostKeyPrompt
-                    className="mb-3"
-                    serverId={s.id}
-                    conflict={keyConflict[s.id]!}
-                    onAccepted={() => {
-                      qc.invalidateQueries({ queryKey: ['servers'] })
-                      void test(s.id, 'keys')
-                    }}
-                    onRejected={() => rejectKey(s.id)}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </SettingsPanel>
-      )}
-
-      <SettingsPanel title={t('servers.local')}>
+      <SettingsPanel id="local-color" title={t('servers.localColor')} desc={t('servers.localColorHint')}>
         <LocalColor />
       </SettingsPanel>
 
@@ -278,6 +232,13 @@ function ServerForm({ editing }: { editing: ServerInfo | null }) {
   )
   const [icon, setIcon] = useState(editing?.icon ?? '')
   const [color, setColor] = useState(editing?.color ?? '')
+  const [port, setPort] = useState(String(editing?.port || ''))
+  // the port the old protocol would have used is not the new one's: drop it so
+  // the placeholder default applies, keep a port the user chose
+  const pickProtocol = (next: ServerInfo['protocol']) => {
+    if (port === (protocol === 'ftps' ? '21' : '22') || (protocol === 'ftps' && port === '990')) setPort('')
+    setProtocol(next)
+  }
   // uncontrolled form: any input change marks it dirty for the leave guard;
   // the icon and colour pickers are buttons, not inputs, so they mark it
   // themselves (a form change event never fires for them)
@@ -373,7 +334,7 @@ function ServerForm({ editing }: { editing: ServerInfo | null }) {
           <Select
             name="protocol"
             value={protocol}
-            onChange={(e) => setProtocol(e.target.value as ServerInfo['protocol'])}
+            onChange={(e) => pickProtocol(e.target.value as ServerInfo['protocol'])}
           >
             <option value="sftp">SFTP (SSH)</option>
             <option value="ftps">FTPS (TLS)</option>
@@ -387,7 +348,8 @@ function ServerForm({ editing }: { editing: ServerInfo | null }) {
             min={1}
             max={65535}
             placeholder={protocol === 'ftps' ? '21 / 990' : '22'}
-            defaultValue={editing?.port || ''}
+            value={port}
+            onChange={(e) => setPort(e.target.value)}
           />
           {protocol === 'ftps' && <p className="mt-1 text-xs text-t-muted">{t('servers.tlsHint')}</p>}
         </Field>
@@ -409,9 +371,11 @@ function ServerForm({ editing }: { editing: ServerInfo | null }) {
         <Field label={t('servers.rootPath')} className="sm:col-span-2">
           <Input name="rootPath" kind="path" className="font-mono" defaultValue={editing?.rootPath ?? '/'} />
         </Field>
-        {/* the hint is its own grid cell: inside the Field it would sit
-            below the control, which pins itself to the bottom of the row */}
-        <Field label={t('servers.maxConnections')} className="sm:col-span-2">
+        <Field
+          label={t('servers.maxConnections')}
+          hint={<Help about={t('servers.maxConnections')}>{t('servers.maxConnectionsHint')}</Help>}
+          className="sm:col-span-2"
+        >
           <Input
             name="maxConnections"
             type="number"
@@ -421,7 +385,6 @@ function ServerForm({ editing }: { editing: ServerInfo | null }) {
             defaultValue={editing?.maxConnections ?? 3}
           />
         </Field>
-        <p className="sm:col-span-2 text-xs text-t-muted">{t('servers.maxConnectionsHint')}</p>
         {error && (
           <p className="sf-issue sm:col-span-2" role="alert">
             {error}
@@ -488,10 +451,12 @@ function ChoiceGrid({
 
 /** The tints to pick from, as dots; "auto" keeps the one taken from the id. */
 function ColorChoice({
+  label,
   value,
   onChange,
   auto,
 }: {
+  label?: string
   value: string
   onChange: (v: string) => void
   auto?: SourceColorName
@@ -499,7 +464,7 @@ function ColorChoice({
   const { t } = useTranslation()
   return (
     <ChoiceGrid
-      label={t('servers.color')}
+      label={label ?? t('servers.color')}
       value={value}
       onChange={onChange}
       options={[
@@ -528,16 +493,15 @@ function LocalColor() {
   const { t } = useTranslation()
   const [value, setValue] = useState<string>(localColor)
   return (
-    <SettingsField label={t('servers.localColor')}>
-      <ColorChoice
-        value={value === LOCAL_DEFAULT ? '' : value}
-        auto={LOCAL_DEFAULT}
-        onChange={(v) => {
-          const next = (v || LOCAL_DEFAULT) as SourceColorName
-          setLocalColor(next)
-          setValue(next)
-        }}
-      />
-    </SettingsField>
+    <ColorChoice
+      label={t('servers.localColor')}
+      value={value === LOCAL_DEFAULT ? '' : value}
+      auto={LOCAL_DEFAULT}
+      onChange={(v) => {
+        const next = (v || LOCAL_DEFAULT) as SourceColorName
+        setLocalColor(next)
+        setValue(next)
+      }}
+    />
   )
 }

@@ -11,6 +11,8 @@ import { registerCredential } from '../../webauthn'
 import { useAuth } from '../../hooks'
 import { SettingsPanel } from './ui'
 import { DevicesSection } from './Devices'
+import LinkedAccounts from './LinkedAccounts'
+import { useHashPanel } from './maintenance'
 import './security.css'
 
 interface AuthConfig {
@@ -21,6 +23,7 @@ interface AuthConfig {
 export default function Account() {
   const { t } = useTranslation()
   const { data: cfg } = useQuery<AuthConfig>({ queryKey: ['authConfig'], queryFn: () => api.get('/api/auth/config') })
+  useHashPanel()
   return (
     <>
       {cfg && cfg.authMode !== 'password' ? (
@@ -34,6 +37,7 @@ export default function Account() {
           <TotpSection />
         </>
       )}
+      <LinkedAccounts />
       <SessionsSection />
       <DevicesSection />
     </>
@@ -78,7 +82,7 @@ function PasswordSection() {
   }
 
   return (
-    <SettingsPanel title={t('account.passwordTitle')} desc={t('account.passwordHint')}>
+    <SettingsPanel id="password" title={t('account.passwordTitle')} note={t('account.passwordHint')}>
       <form onSubmit={submit}>
         <SettingsField label={t('account.passwordCurrent')} htmlFor={id + 'c'}>
           <Input
@@ -185,6 +189,12 @@ function PasskeySection() {
   // the last one. A security key only ever confirmed a password sign-in, so
   // it gets its own words
   const remove = (c: Passkey) => async () => {
+    // the password is asked in the add form below: say so and go there
+    if (!oidcOnly && !password) {
+      setError(t('account.removeNeedsPassword'))
+      document.getElementById(nameId + 'p')?.focus()
+      return
+    }
     const last = (creds ?? []).filter((x) => x.passwordless).length === 1 && c.passwordless
     const ok = await confirm({
       title: t('account.removeTitle', { name: c.name }),
@@ -206,7 +216,7 @@ function PasskeySection() {
   }
 
   return (
-    <SettingsPanel title={t('account.passkeyTitle')} desc={t('account.passkeyHint')}>
+    <SettingsPanel id="passkeys" title={t('account.passkeyTitle')} desc={t('account.passkeyHint')}>
       {creds && creds.length > 0 && (
         <Rows dense>
           {creds.map((c) => (
@@ -218,8 +228,7 @@ function PasskeySection() {
                 <RowAction
                   className="text-err"
                   aria-label={`${t('account.remove')}: ${c.name}`}
-                  disabled={busy || (!oidcOnly && !password)}
-                  title={oidcOnly || password ? undefined : t('account.removeNeedsPassword')}
+                  disabled={busy}
                   onClick={remove(c)}
                 >
                   {t('account.remove')}
@@ -239,14 +248,18 @@ function PasskeySection() {
               placeholder={t('account.passkeyNameHint')}
             />
           </SettingsField>
-          <SettingsField label={t('login.password')} htmlFor={nameId + 'p'}>
+          <SettingsField label={t('account.passwordCurrent')} htmlFor={nameId + 'p'}>
             <Input
               id={nameId + 'p'}
               type="password"
               autoComplete="current-password"
+              aria-invalid={error ? true : undefined}
               aria-describedby={error ? nameId + 'e' : undefined}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError('')
+              }}
             />
           </SettingsField>
           <Button variant="primary" disabled={busy || !password} onClick={add('passkey')}>
@@ -364,6 +377,7 @@ function TotpSection() {
 
   return (
     <SettingsPanel
+      id="totp"
       title={t('account.totpTitle')}
       badge={!recovery && data?.enabled ? <Badge tone="ok">{t('account.totpOn')}</Badge> : undefined}
       desc={t('account.totpHint')}
@@ -585,7 +599,7 @@ function SessionsSection() {
         })
       : ''
   return (
-    <SettingsPanel title={t('account.sessionsTitle')} desc={t('account.sessionsHint')}>
+    <SettingsPanel id="sessions" title={t('account.sessionsTitle')} desc={t('account.sessionsHint')}>
       {sessions && (
         <Rows>
           {sessions.map((x) => (

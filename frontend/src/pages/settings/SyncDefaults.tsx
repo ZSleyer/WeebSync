@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth, useProviders } from '../../hooks'
 import { useTranslation } from 'react-i18next'
 import { FolderOpen } from 'lucide-react'
-import { IconButton, Segmented, Select, SettingsField } from 'fluid-lycoris'
+import { Button, IconButton, Segmented, Select, SettingsField } from 'fluid-lycoris'
 import { api, type KindDefaults, type WatchDefaults } from '../../api'
 import SubfolderChoice from '../../components/SubfolderChoice'
 import { LocalPicker } from '../../components/FileBrowser'
@@ -11,9 +11,12 @@ import PathInput, { trimSlashes } from '../../components/PathInput'
 import { PRESETS, TITLE_LANGS } from '../../components/RenameOptions'
 import { UnsavedGuard } from '../../hooks/useUnsavedGuard'
 import { SaveBarView, useSettingsForm } from './useSettingsForm'
-import { SettingsPanel, SwitchSetting, TextSetting } from './ui'
+import { GlobalLimitInput } from '../../components/QueueManager'
+import { LoadGate, SettingsPanel, SwitchSetting, TextSetting } from './ui'
+import { useHashPanel } from './maintenance'
 
-// The server stores the interval as a whole number and refuses a JSON float
+// The server stores these as whole numbers and refuses a JSON float, so a
+// typed "2.5" is cut to 2 instead of failing the whole save.
 const toInt = (v: string) => Math.trunc(Number(v)) || 0
 
 const KINDS = ['anime-series', 'anime-movie', 'series', 'movie'] as const
@@ -47,21 +50,25 @@ const chosen = (k: KindDefaults) =>
   !!(k.localPath || k.template || k.separator || k.subfolderSeparator) ||
   (k.subfolderSource ?? (k.subfolder ? 'remote' : 'none')) !== 'none'
 
-// What a new auto-sync or one-off sync starts from: a target folder and
-// naming per media kind, and the rename and language choices shared by all
-// of them. Applied wherever a watch dialog opens without a plan of its own,
-// and to every proposal the assistant makes.
+// Everything about getting files: what a new auto-sync or one-off sync starts
+// from (a target folder and naming per media kind, the rename and language
+// choices shared by all of them, applied wherever a watch dialog opens
+// without a plan of its own and to every proposal the assistant makes), and
+// the admin's instance half: parallel downloads, the total limit, the check
+// interval.
 export default function SyncDefaults() {
   const { t } = useTranslation()
+  useHashPanel()
   // Plex track choices act on the admin's Plex account: an admin's
   const isAdmin = !!useAuth().data?.isAdmin
   const qc = useQueryClient()
-  const { data } = useQuery<WatchDefaults>({
+  const { data, isError, refetch } = useQuery<WatchDefaults>({
     queryKey: ['watch-defaults'],
     queryFn: () => api.get('/api/auth/watch-defaults'),
   })
-  // the check interval is an instance setting, not a per-user default: the
-  // admin's half of this page, saved through the settings form
+  // parallel downloads and the check interval are instance settings, not
+  // per-user defaults: the admin's half of this page, saved through the
+  // settings form
   const inst = useSettingsForm({ enabled: isAdmin })
   const caps = useProviders()
   // what the form shows until the first edit: the stored defaults, filled up
@@ -113,11 +120,19 @@ export default function SyncDefaults() {
       ? `${form.common.renameProvider}:${form.common.renameOrdering}`
       : ''
 
+  if (!stored || (isAdmin && !instForm)) {
+    return (
+      <LoadGate
+        error={isError || inst.isError}
+        onRetry={() => void Promise.all([refetch(), isAdmin && inst.refetch()])}
+      />
+    )
+  }
+
   return (
     <>
       <UnsavedGuard dirty={dirty} />
-      <p className="text-ctl-sm text-t-muted">{t('settings.sync.intro')}</p>
-      <SettingsPanel title={t('settings.sync.targets')} desc={t('settings.sync.targetsHint')}>
+      <SettingsPanel id="targets" title={t('settings.sync.targets')} desc={t('settings.sync.targetsHint')}>
         <SettingsField label={t('settings.sync.kind')}>
           <Segmented
             aria-label={t('settings.sync.kind')}
@@ -157,37 +172,29 @@ export default function SyncDefaults() {
           separator={k.subfolderSeparator ?? ''}
           onSeparator={(sep) => setKindField({ subfolderSeparator: sep })}
         />
-        <div className="sf-2">
-          <TextSetting
-            label={t('rename.template')}
-            hint={
-              <span className="flex flex-wrap gap-x-4">
-                {PRESETS.map((p) => (
-                  <button
-                    key={p.key}
-                    type="button"
-                    className="t-link"
-                    onClick={() => setKindField({ separator: '', ...p.patch })}
-                  >
-                    {t(p.key)}
-                  </button>
-                ))}
-              </span>
-            }
-            mono
-            value={k.template}
-            placeholder="{title} - S{season:02}E{episode:02}"
-            onChange={(v) => setKindField({ template: v })}
-          />
-          <SettingsField label={t('rename.separator')} htmlFor={ids + 'sep'}>
-            <Select id={ids + 'sep'} value={k.separator} onChange={(e) => setKindField({ separator: e.target.value })}>
-              <option value="">{t('rename.sepSpace')}</option>
-              <option value="_">{t('rename.sepUnderscore')}</option>
-              <option value=".">{t('rename.sepDot')}</option>
-              <option value="-">{t('rename.sepDash')}</option>
-            </Select>
-          </SettingsField>
+        <TextSetting
+          label={t('rename.template')}
+          hint={`${t('watch.templatePadHint')} ${t('watch.templateHint')}`}
+          mono
+          value={k.template}
+          placeholder="{title} - S{season:02}E{episode:02}"
+          onChange={(v) => setKindField({ template: v })}
+        />
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {PRESETS.map((p) => (
+            <Button key={p.key} size="sm" onClick={() => setKindField({ separator: '', ...p.patch })}>
+              {t(p.key)}
+            </Button>
+          ))}
         </div>
+        <SettingsField label={t('rename.separator')} hint={t('rename.separatorHint')} htmlFor={ids + 'sep'}>
+          <Select id={ids + 'sep'} value={k.separator} onChange={(e) => setKindField({ separator: e.target.value })}>
+            <option value="">{t('rename.sepSpace')}</option>
+            <option value="_">{t('rename.sepUnderscore')}</option>
+            <option value=".">{t('rename.sepDot')}</option>
+            <option value="-">{t('rename.sepDash')}</option>
+          </Select>
+        </SettingsField>
       </SettingsPanel>
 
       <SettingsPanel title={t('settings.sync.common')} desc={t('settings.sync.commonHint')}>
@@ -239,6 +246,7 @@ export default function SyncDefaults() {
         <div className="sf-2">
           <TextSetting
             label={t('watch.wantDub')}
+            hint={t('settings.sync.langHint')}
             mono
             value={form.common.wantDub}
             placeholder="Ger"
@@ -282,11 +290,32 @@ export default function SyncDefaults() {
             </>
           )}
         </div>
-        <p className="sf-note">{t('settings.sync.langHint')}</p>
       </SettingsPanel>
 
       {instForm && (
-        <SettingsPanel title={t('settings.sync.schedule')}>
+        <SettingsPanel id="transfer" title={t('settings.sync.transfer')} desc={t('settings.sync.transferHint')}>
+          <TextSetting
+            label={t('settings.maxConcurrent')}
+            mono
+            narrow
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={20}
+            step={1}
+            value={instForm.maxConcurrent}
+            issue={inst.issue('maxConcurrent')}
+            onChange={(v) => inst.set('maxConcurrent', toInt(v))}
+          />
+          {/* saved on its own, like the quick field in the transfer sheet: the
+              same input, so the limit has one name and one way to set it */}
+          <div className="flex [&>label]:ml-0">
+            <GlobalLimitInput caption />
+          </div>
+        </SettingsPanel>
+      )}
+      {instForm && (
+        <SettingsPanel id="schedule" title={t('settings.sync.schedule')}>
           <TextSetting
             label={t('settings.watchInterval')}
             mono
@@ -297,6 +326,7 @@ export default function SyncDefaults() {
             max={1440}
             step={1}
             value={instForm.watchIntervalMin}
+            issue={inst.issue('watchIntervalMin')}
             onChange={(v) => inst.set('watchIntervalMin', toInt(v))}
           />
         </SettingsPanel>

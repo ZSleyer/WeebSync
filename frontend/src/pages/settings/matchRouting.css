@@ -10,7 +10,7 @@
   flex: 1 1 10rem;
 }
 .mr-note {
-  color: var(--fg-3);
+  color: var(--accent);
   font-size: var(--fs-meta);
 }
 .mr-hint {

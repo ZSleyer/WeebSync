@@ -37,7 +37,7 @@ export function SettingsPanel({ title, badge, desc, note, id, danger, children, 
       aria-labelledby={title !== undefined ? hid : undefined}
     >
       {title !== undefined && (
-        <div className="set-p-h">
+        <div className="set-p-h t-help-cap">
           <h3 id={hid}>
             {title}
             {badge}
@@ -230,11 +230,21 @@ export function SecretSetting({
   const name = typeof label === 'string' ? label : ''
   // the button already says a value is there: the word stays for screen readers
   const removable = stored && !env && !!onRemove
+  // an empty field keeps the stored value: said once, behind the question mark
+  const help =
+    stored && !env ? (
+      <>
+        {t('settings.secretKeep')}
+        {hint !== undefined && <> {hint}</>}
+      </>
+    ) : (
+      hint
+    )
   return (
     <SettingsField
       label={label}
       htmlFor={id}
-      hint={hint}
+      hint={help}
       hintId={id + 'h'}
       note={note}
       noteId={id + 'n'}
@@ -247,13 +257,13 @@ export function SecretSetting({
           type="password"
           autoComplete="off"
           className="font-mono"
-          placeholder={stored ? t('settings.secretSet') : t('settings.secretUnset')}
+          placeholder={stored ? '••••••••' : undefined}
           value={value}
           readOnly={env}
           aria-invalid={issue ? true : undefined}
           aria-describedby={describedBy(
             id + 's',
-            hint !== undefined && id + 'h',
+            help !== undefined && id + 'h',
             note !== undefined && id + 'n',
             issue && id + 'i',
           )}

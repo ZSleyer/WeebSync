@@ -75,14 +75,14 @@ describe('SettingsLayout', () => {
     expect(screen.queryByRole('link', { name: /settings\.plex/ })).toBeNull()
   })
 
-  // Transfers was split: downloads, and the player's hardware under Wiedergabe
-  it('lists Downloads and Wiedergabe for admins only, and finds the hardware panel there', async () => {
+  // the downloads' limits live in the sync section now: no entry of their own
+  it('lists Wiedergabe for admins only, and finds the hardware panel there', async () => {
     app('/settings/general', true)
-    expect(await screen.findByRole('link', { name: /settings.nav.downloads/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /settings.nav.playback/ })).toHaveAttribute(
       'href',
-      '/settings/downloads',
+      '/settings/playback',
     )
-    expect(screen.getByRole('link', { name: /settings.nav.playback/ })).toHaveAttribute('href', '/settings/playback')
+    expect(screen.queryByRole('link', { name: /^Downloads$/ })).toBeNull()
     expect(screen.queryByRole('link', { name: /settings.nav.transfers/ })).toBeNull()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'settings.hw' } })
     expect(await screen.findByRole('link', { name: /settings\.hw\.title/ })).toHaveAttribute(
@@ -91,10 +91,41 @@ describe('SettingsLayout', () => {
     )
   })
 
-  it('hides Downloads and Wiedergabe from a user', async () => {
+  it('hides Wiedergabe from a user', async () => {
     app('/settings/general')
     await new Promise((r) => setTimeout(r, 20))
-    expect(screen.queryByRole('link', { name: /settings.nav.downloads/ })).toBeNull()
     expect(screen.queryByRole('link', { name: /settings.nav.playback/ })).toBeNull()
+  })
+
+  // the rules are an explanation, not a setting: the account menu and the
+  // search hold them
+  it('has no rules entry in the menu', async () => {
+    app('/settings/general', true)
+    await screen.findByRole('link', { name: /settings.nav.playback/ })
+    expect(screen.queryByRole('link', { name: /settings.nav.rules/ })).toBeNull()
+  })
+
+  // the mail server is the admin's panel inside a section everybody has
+  it('finds the mail server panel for an admin, not for a user', async () => {
+    app('/settings/general', true)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'settings.email' } })
+    expect(await screen.findByRole('link', { name: /settings\.email/ })).toHaveAttribute(
+      'href',
+      '/settings/notifications#email',
+    )
+  })
+
+  it('keeps the mail server panel out of a user search', async () => {
+    app('/settings/general')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'settings.email' } })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByRole('link', { name: /settings\.email/ })).toBeNull()
+  })
+
+  // the own AniList and TMDB account is every user's, under Account
+  it('finds the linked accounts for a user', async () => {
+    app('/settings/general')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'anilist' } })
+    expect(await screen.findByRole('link', { name: /anilist/i })).toHaveAttribute('href', '/settings/account#anilist')
   })
 })

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Fingerprint, KeyRound, LogIn } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Button, ButtonLink, Checkbox, Input, Segmented, Slot } from 'fluid-lycoris'
+import { Button, ButtonLink, Checkbox, Help, Input, Segmented, Slot } from 'fluid-lycoris'
 import { api, ApiError, type User } from '../api'
 import { loginPasskey, assertSecurityKey, supportsPasskeyAutofill, conditionalPasskeyLogin } from '../webauthn'
 import Loading from '../components/Loading'
@@ -678,12 +678,17 @@ function PasswordDetour({
   return (
     <form className="grid" onSubmit={submit}>
       <h2 className="ws-login-h">{kind === 'forgot' ? t('login.forgotTitle') : t('login.resetTitle')}</h2>
-      <p className="ws-quiet">{kind === 'forgot' ? t('login.forgotHint') : t('login.resetHint')}</p>
+      {kind === 'reset' && <p className="ws-quiet">{t('login.resetHint', { min: MIN_PASSWORD })}</p>}
       {kind === 'forgot' ? (
         <>
-          <label htmlFor="forgot-email" className="ws-lbl">
-            {t('login.email')}
-          </label>
+          <span className="ws-lbl-row">
+            <span className="ws-lbl-h">
+              <label htmlFor="forgot-email" className="ws-lbl">
+                {t('login.email')}
+              </label>
+              <Help about={t('login.email')}>{t('login.forgotHint')}</Help>
+            </span>
+          </span>
           <Input
             id="forgot-email"
             type="email"

@@ -54,4 +54,30 @@ describe('MyAnilist progress stepper', () => {
     await waitFor(async () => expect((await field()).value).toBe('6'))
     expect(pending.map((p) => p.n)).toEqual([4, 5, 6])
   })
+
+  it('keeps the focus on the plus button across a step', async () => {
+    let server = 3
+    vi.spyOn(api, 'get').mockImplementation(async () => entry(server))
+    vi.spyOn(api, 'put').mockImplementation(async () => {
+      server = 4
+      return entry(4)
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <MyAnilist mediaId={5} title="Demo" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const more = await screen.findByRole('button', { name: 'myAnilist.more' })
+    more.focus()
+    fireEvent.click(more)
+    await waitFor(async () =>
+      expect(((await screen.findByRole('textbox', { name: 'myAnilist.progress' })) as HTMLInputElement).value).toBe(
+        '4',
+      ),
+    )
+    expect(document.activeElement).toBe(more)
+  })
 })

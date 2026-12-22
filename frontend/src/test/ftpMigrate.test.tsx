@@ -154,14 +154,16 @@ describe('the migration dialog', () => {
     expect(screen.queryByText('servers.migrate.trySftp')).toBeNull()
   })
 
-  it('leads to the server settings and closes', async () => {
+  it('offers cancel, switching without a connection and a retry, no second way to the list', async () => {
     vi.spyOn(api, 'post').mockRejectedValue(new ApiError(502, 'AUTH TLS refused', { code: 'tls_unsupported' }))
     const closed = vi.fn()
     wrap(<FtpsMigrateDialog server={srv()} onClose={closed} />)
     fireEvent.click(screen.getByRole('button', { name: 'servers.migrate.go' }))
     expect(await screen.findByText('servers.migrate.errTls')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'servers.migrate.settings' }))
+    expect(screen.queryByRole('button', { name: 'servers.migrate.settings' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'servers.migrate.saveAnyway' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'servers.migrate.retry' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }))
     expect(closed).toHaveBeenCalled()
-    expect(screen.getByTestId('where').textContent).toBe('/settings/servers')
   })
 })

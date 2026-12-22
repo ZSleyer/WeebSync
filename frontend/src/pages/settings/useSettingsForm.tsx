@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient, type UseMutationResult } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Button } from 'fluid-lycoris'
 import { PageFooter } from '../../components/PageActions'
 import { api } from '../../api'
@@ -102,7 +103,41 @@ function refusal(msg: string | undefined, k: string): string | undefined {
   return undefined
 }
 
+// The server's refusals are short English phrases. The ones a field can run
+// into are put into the app's language; any other text is shown as it came.
+export function refusalText(reason: string, t: TFunction): string {
+  const range = /^must be (\d+)-(\d+)$/.exec(reason)
+  if (range) return t('settings.refusal.range', { min: range[1], max: range[2] })
+  if (reason === 'must be >= 0') return t('settings.refusal.nonNegative')
+  if (reason === 'must be an absolute http(s) URL') return t('settings.refusal.url')
+  if (reason === 'must be a valid email address') return t('settings.refusal.email')
+  if (reason.startsWith('a login needs STARTTLS')) return t('settings.refusal.smtpLogin')
+  return reason
+}
+
+// Fields that show their own refusal under the input: the save bar only
+// points at them instead of repeating the text.
+const MARKED = new Set([
+  'maxConcurrent',
+  'watchIntervalMin',
+  'smtpPort',
+  'smtpFrom',
+  'smtpSecurity',
+  'baseUrl',
+  'trustedNetworks',
+  'trustedProxies',
+  'oidcClaim',
+  'authMode',
+])
+
+/** What the save bar says about a refused save: a pointer when the field says it itself. */
+export function saveErrorText(msg: string, t: TFunction): string {
+  const field = /^(\w+): /.exec(msg)?.[1]
+  return field && MARKED.has(field) ? t('settings.refusal.marked') : msg
+}
+
 export function useSettingsForm({ enabled = true }: { enabled?: boolean } = {}) {
+  const { t } = useTranslation()
   const qc = useQueryClient()
   // `enabled: false` for a page that also opens for non-admins: GET
   // /api/settings is admin-only
@@ -202,7 +237,7 @@ export function useSettingsForm({ enabled = true }: { enabled?: boolean } = {}) 
   const issue = (k: keyof SettingsState) => {
     const msg = save.error?.message
     const refused = refusal(msg, k)
-    if (refused !== undefined) return refused
+    if (refused !== undefined) return refusalText(refused, t)
     if (data?.fieldIssues?.[k] && form?.[k] === data[k]) return data.fieldIssues[k]
     return undefined
   }
@@ -276,23 +311,34 @@ export function SaveBarView({
   onDiscard: () => void
 }) {
   const { t } = useTranslation()
-  if (!dirty && !saved && !error) return null
+  const text = dirty ? t('settings.unsaved') : saved ? t('settings.saved') : ''
+  // the live region is there before its text, or a screen reader never
+  // announces it; the bar's own copy of the text is hidden from it
+  const live = (
+    <span role="status" className="sr-only">
+      {text}
+    </span>
+  )
+  if (!dirty && !saved && !error) return live
   return (
-    <PageFooter>
-      <div className="set-save" role="region" aria-label={t('settings.save')}>
-        <span role="status">{dirty ? t('settings.unsaved') : saved ? t('settings.saved') : ''}</span>
-        {dirty && (
-          <>
-            <Button onClick={onDiscard} disabled={pending}>
-              {t('common.discard')}
-            </Button>
-            <Button variant="primary" onClick={onSave} disabled={pending}>
-              {t('settings.save')}
-            </Button>
-          </>
-        )}
-        {error && <span role="alert">{error}</span>}
-      </div>
-    </PageFooter>
+    <>
+      {live}
+      <PageFooter>
+        <div className="set-save" role="region" aria-label={t('settings.save')}>
+          <span aria-hidden>{text}</span>
+          {dirty && (
+            <>
+              <Button onClick={onDiscard} disabled={pending}>
+                {t('common.discard')}
+              </Button>
+              <Button variant="primary" onClick={onSave} disabled={pending}>
+                {t('settings.save')}
+              </Button>
+            </>
+          )}
+          {error && <span role="alert">{saveErrorText(error, t)}</span>}
+        </div>
+      </PageFooter>
+    </>
   )
 }

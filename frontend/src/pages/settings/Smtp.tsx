@@ -2,18 +2,19 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Select, SettingsField } from 'fluid-lycoris'
 import { api } from '../../api'
-import { type SettingsState } from './useSettingsForm'
+import { FieldIssue, type SettingsState } from './useSettingsForm'
 import { EnvChip, SecretSetting, SettingsPanel, TextSetting } from './ui'
 
-// The SMTP section of the Integrations screen. It takes the screen's form
-// rather than mounting useSettingsForm itself: two instances on one screen
-// would each seed a copy, and the second save would overwrite the first.
+// The mail server of the Notifications screen, with the address its links
+// carry. It takes the screen's form rather than mounting useSettingsForm
+// itself: two instances on one screen would each seed a copy.
 export default function Smtp({
   form,
   set,
   locked,
   dirty,
   clearSecret,
+  issue,
 }: {
   form: SettingsState
   set: <K extends keyof SettingsState>(k: K, v: SettingsState[K]) => void
@@ -21,6 +22,7 @@ export default function Smtp({
   /** unsaved edits: the test mails with the saved settings, so it waits */
   dirty: boolean
   clearSecret: (k: keyof SettingsState) => void
+  issue: (k: keyof SettingsState) => string | undefined
 }) {
   const { t } = useTranslation()
   // a wrong host or sender shows up here instead of as a verification mail
@@ -43,6 +45,7 @@ export default function Smtp({
         mono
         placeholder="smtp.example.com"
         value={form.smtpHost}
+        issue={issue('smtpHost')}
         onChange={(v) => set('smtpHost', v)}
       />
       <div className="sf-2">
@@ -52,10 +55,11 @@ export default function Smtp({
           mono
           type="number"
           inputMode="numeric"
-          min={1}
+          min={0}
           max={65535}
           placeholder={form.smtpSecurity === 'tls' ? '465' : form.smtpSecurity === 'none' ? '25' : '587'}
           value={form.smtpPort || ''}
+          issue={issue('smtpPort')}
           onChange={(v) => set('smtpPort', Number(v))}
         />
         <SettingsField
@@ -67,15 +71,17 @@ export default function Smtp({
             id="smtp-security"
             value={form.smtpSecurity}
             disabled={locked('smtpSecurity')}
+            aria-invalid={issue('smtpSecurity') ? true : undefined}
             onChange={(e) => set('smtpSecurity', e.target.value as SettingsState['smtpSecurity'])}
           >
             <option value="starttls">STARTTLS (587)</option>
             <option value="tls">TLS (465)</option>
             <option value="none">{t('settings.smtpSecurityNone')}</option>
           </Select>
+          <FieldIssue id="smtp-security-i" msg={issue('smtpSecurity')} />
         </SettingsField>
         {form.smtpSecurity === 'none' && (
-          <p className="sf-issue" role="note">
+          <p className="sf-issue col-span-full" role="note">
             {t('settings.smtpNoneWarn')}
           </p>
         )}
@@ -85,12 +91,14 @@ export default function Smtp({
           mono
           autoComplete="off"
           value={form.smtpUsername}
+          issue={issue('smtpUsername')}
           onChange={(v) => set('smtpUsername', v)}
         />
         <SecretSetting
           label={t('settings.smtpPassword')}
           env={locked('smtpPassword')}
           stored={form.smtpPasswordSet}
+          issue={issue('smtpPassword')}
           value={form.smtpPassword ?? ''}
           onChange={(v) => set('smtpPassword', v)}
           onRemove={() => clearSecret('smtpPassword')}
@@ -103,7 +111,19 @@ export default function Smtp({
         mono
         placeholder="weebsync@example.com"
         value={form.smtpFrom}
+        issue={issue('smtpFrom')}
         onChange={(v) => set('smtpFrom', v)}
+      />
+      <TextSetting
+        label={t('settings.baseUrl')}
+        hint={t('settings.baseUrlHint')}
+        env={locked('baseUrl')}
+        mono
+        type="url"
+        placeholder="https://weebsync.example.com"
+        value={form.baseUrl}
+        issue={issue('baseUrl')}
+        onChange={(v) => set('baseUrl', v)}
       />
       <div className="sf-acts">
         <Button size="sm" disabled={test.busy || dirty || !form.smtpHost} onClick={sendTest}>

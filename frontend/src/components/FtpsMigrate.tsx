@@ -1,8 +1,7 @@
 import { useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
-import { Button, Dialog, Segmented } from 'fluid-lycoris'
+import { Button, Dialog, Segmented, SettingsField } from 'fluid-lycoris'
 import { api, ApiError, type ServerInfo } from '../api'
 import type { Schemas } from '../api.gen'
 
@@ -22,13 +21,11 @@ function failOf(e: unknown): Fail | null {
  * Moves a server that still has the retired plain FTP to FTPS: one choice
  * (explicit or implicit TLS), then the backend tries the connection with the
  * stored password and only saves the switch when it works. A failure says
- * why in words and offers to save anyway, to cancel, or to go to the
- * server's settings.
+ * why in words and offers to switch without a connection, to cancel, or to retry.
  */
 export default function FtpsMigrateDialog({ server, onClose }: { server: ServerInfo; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const navigate = useNavigate()
   const titleId = useId()
   // the stored port decides: 990 was implicit TLS' port, every other one speaks explicit
   const [mode, setMode] = useState<'explicit' | 'implicit'>(server.port === IMPLICIT ? 'implicit' : 'explicit')
@@ -71,16 +68,21 @@ export default function FtpsMigrateDialog({ server, onClose }: { server: ServerI
           ) : (
             <>
               <p className="sf-note !mt-0">{t('servers.migrate.intro', { host: server.host })}</p>
-              <Segmented
-                aria-label={t('servers.migrate.mode')}
-                value={mode}
-                onChange={setMode}
-                options={[
-                  { value: 'explicit', label: t('servers.migrate.explicit') },
-                  { value: 'implicit', label: t('servers.migrate.implicit') },
-                ]}
-              />
-              <p className="sf-note !mt-0">{t('servers.migrate.modeHint', { port })}</p>
+              <SettingsField
+                label={t('servers.migrate.mode')}
+                hint={t('servers.migrate.modeHint')}
+                note={t('servers.migrate.port', { port })}
+              >
+                <Segmented
+                  aria-label={t('servers.migrate.mode')}
+                  value={mode}
+                  onChange={setMode}
+                  options={[
+                    { value: 'explicit', label: t('servers.migrate.explicit') },
+                    { value: 'implicit', label: t('servers.migrate.implicit') },
+                  ]}
+                />
+              </SettingsField>
             </>
           )}
           <div aria-live="polite">
@@ -115,14 +117,6 @@ export default function FtpsMigrateDialog({ server, onClose }: { server: ServerI
           {phase === 'failed' && (
             <>
               <Button onClick={onClose}>{t('common.cancel')}</Button>
-              <Button
-                onClick={() => {
-                  onClose()
-                  navigate('/settings/servers')
-                }}
-              >
-                {t('servers.migrate.settings')}
-              </Button>
               <Button onClick={() => run(true)}>{t('servers.migrate.saveAnyway')}</Button>
               <Button variant="primary" onClick={() => run(false)}>
                 {t('servers.migrate.retry')}

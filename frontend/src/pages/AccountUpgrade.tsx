@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Button, Input } from 'fluid-lycoris'
+import { Button, Help, Input } from 'fluid-lycoris'
 import { api } from '../api'
 import { logout } from '../hooks'
 import { registerCredential } from '../webauthn'
@@ -71,9 +71,14 @@ function PasswordUpgrade() {
         value={current}
         onChange={(e) => setCurrent(e.target.value)}
       />
-      <label htmlFor="upgrade-new" className="ws-lbl">
-        {t('account.passwordNew')}
-      </label>
+      <span className="ws-lbl-row">
+        <span className="ws-lbl-h">
+          <label htmlFor="upgrade-new" className="ws-lbl">
+            {t('account.passwordNew')}
+          </label>
+          <Help about={t('account.passwordNew')}>{t('upgrade.passwordWhy')}</Help>
+        </span>
+      </span>
       <Input
         id="upgrade-new"
         type="password"
@@ -156,9 +161,14 @@ function PasskeyUpgrade() {
     <form className="grid" onSubmit={replace}>
       <h2 className="ws-login-h">{t('upgrade.passkeyTitle')}</h2>
       <p className="ws-quiet">{t('upgrade.passkeyHint', { name: old.map((c) => c.name).join(', ') || 'Passkey' })}</p>
-      <label htmlFor="upgrade-password" className="ws-lbl">
-        {t('login.password')}
-      </label>
+      <span className="ws-lbl-row">
+        <span className="ws-lbl-h">
+          <label htmlFor="upgrade-password" className="ws-lbl">
+            {t('login.password')}
+          </label>
+          <Help about={t('login.password')}>{t('upgrade.passkeyHow')}</Help>
+        </span>
+      </span>
       <Input
         id="upgrade-password"
         type="password"

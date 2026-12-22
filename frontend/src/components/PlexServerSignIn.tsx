@@ -125,9 +125,24 @@ export default function PlexServerSignIn({
   }
   return (
     <div className="sf-acts">
+      {/* there before its text, so a screen reader announces the code and the outcome */}
+      <span role="status" className="empty:hidden">
+        {pin ? (
+          t('settings.plexWatchlistPending', { code: pin.code })
+        ) : done ? (
+          <span className="int-ok">
+            <Trans
+              i18nKey="settings.plexConnected"
+              values={{ server: done.name, url: done.url }}
+              components={{ b: <b /> }}
+            />
+          </span>
+        ) : expired ? (
+          t('settings.plexWatchlistExpired')
+        ) : null}
+      </span>
       {pin ? (
         <>
-          <span>{t('settings.plexWatchlistPending', { code: pin.code })}</span>
           {/* a browser that blocked the popup (it opens after the request) leaves this */}
           <a href={pin.url} target="_blank" rel="noopener noreferrer" className="underline">
             {t('settings.plexOpenTab')}
@@ -137,21 +152,9 @@ export default function PlexServerSignIn({
           </Button>
         </>
       ) : (
-        <>
-          <Button size="sm" onClick={start}>
-            {connected ? t('settings.plexSignInOther') : t('settings.plexSignIn')}
-          </Button>
-          {done && (
-            <span className="int-ok" role="status">
-              <Trans
-                i18nKey="settings.plexConnected"
-                values={{ server: done.name, url: done.url }}
-                components={{ b: <b /> }}
-              />
-            </span>
-          )}
-          {expired && <span role="status">{t('settings.plexWatchlistExpired')}</span>}
-        </>
+        <Button size="sm" onClick={start}>
+          {connected ? t('settings.plexSignInOther') : t('settings.plexSignIn')}
+        </Button>
       )}
     </div>
   )

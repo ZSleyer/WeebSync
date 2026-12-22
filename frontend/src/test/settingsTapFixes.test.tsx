@@ -20,6 +20,8 @@ vi.mock(import('../hooks'), async (importOriginal) => ({
   ...(await importOriginal()),
   useAuth: () => ({ data: { isAdmin: true } }) as never,
 }))
+// the admin's mail server form guards its edits against leaving
+vi.mock('../hooks/useUnsavedGuard', () => ({ UnsavedGuard: () => null }))
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -35,11 +37,13 @@ describe('push toggle', () => {
     vi.spyOn(push, 'subscribePush').mockRejectedValue(new Error('push service down'))
     vi.spyOn(api, 'get').mockResolvedValue({ enabled: [], push: [], available: [], freq: '' })
     render(
-      <QueryClientProvider client={qc()}>
-        <ToastProvider>
-          <Notifications />
-        </ToastProvider>
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={qc()}>
+          <ToastProvider>
+            <Notifications />
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     fireEvent.click(await screen.findByRole('switch', { name: /settings.pushEnable/ }))
     expect(await screen.findByText(/common.actionFailed/)).toBeTruthy()
@@ -53,11 +57,13 @@ describe('API token copy', () => {
     vi.spyOn(api, 'post').mockResolvedValue({ token: 'new-token' })
     vi.spyOn(clipboard, 'copyText').mockResolvedValue(false)
     render(
-      <QueryClientProvider client={qc()}>
-        <ConfirmProvider>
-          <ApiTokenSection />
-        </ConfirmProvider>
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={qc()}>
+          <ConfirmProvider>
+            <ApiTokenSection />
+          </ConfirmProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     fireEvent.click(await screen.findByRole('button', { name: 'settings.apiTokenGenerate' }))
     fireEvent.click(await screen.findByRole('button', { name: 'settings.apiTokenCopy' }))
@@ -65,7 +71,7 @@ describe('API token copy', () => {
   })
 })
 
-describe('host key list', () => {
+describe('host key on the card', () => {
   it('shows an unreachable host where the check ran', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) =>
       url === '/api/servers'
@@ -94,8 +100,8 @@ describe('host key list', () => {
         </ConfirmProvider>
       </QueryClientProvider>,
     )
-    const panel = (await screen.findByText('servers.hostKeys')).closest('section')!
-    fireEvent.click(within(panel).getByRole('button', { name: 'servers.hostKeyCheck' }))
+    const panel = (await screen.findByText('servers.hostKeys')).closest('article')!
+    fireEvent.click(within(panel).getByRole('button', { name: 'servers.test' }))
     await waitFor(() => expect(within(panel).getByText('dial tcp: no route to host')).toBeTruthy())
   })
 })

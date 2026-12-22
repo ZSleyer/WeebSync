@@ -7,7 +7,7 @@ import { Badge, Button, Dialog, Modal, Row, RowAction, Rows, Switch } from 'flui
 import { api, fmtBytes } from '../../api'
 import { useConfirm } from '../../components/confirm'
 import { useUrlState } from '../../hooks/useUrlState'
-import { useToast } from '../../components/toast'
+import { useFailToast, useToast } from '../../components/toast'
 import LegacyImport from '../../components/LegacyImport'
 import Loading from '../../components/Loading'
 import {
@@ -29,13 +29,14 @@ import {
   useAdminData,
   useAdminJobs,
   useDebounced,
+  useHashPanel,
   type CacheEntriesResp,
   type DataStore,
   type Provider,
   type ResetResult,
   type TtlConfig,
 } from './maintenance'
-import { SettingsPanel } from './ui'
+import { LoadGate, SettingsPanel } from './ui'
 import './maintenance.css'
 
 // Caches and data: everything the app computes and can compute again. One
@@ -46,24 +47,26 @@ import './maintenance.css'
 export default function Data() {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const [error, setError] = useState('')
+  useHashPanel()
+  const toast = useToast()
+  const fail = useFailToast()
   const [resetOpen, setResetOpen] = useState(false)
   // bumped when a TTL is refused: remounts the editors, which drops the text typed
   const [refused, setRefused] = useState(0)
-  const { data } = useAdminJobs()
+  const { data, isError, refetch } = useAdminJobs()
   const { data: inventory } = useAdminData()
 
-  const opts = {
-    onSuccess: () => {
-      setError('')
-      qc.invalidateQueries({ queryKey: ['adminJobs'] })
-      qc.invalidateQueries({ queryKey: ['adminData'] })
-    },
-    onError: (e: Error) => setError(e.message),
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['adminJobs'] })
+    qc.invalidateQueries({ queryKey: ['adminData'] })
   }
+  // the run only queues the job, so the toast says where to watch it
   const run = useMutation({
     mutationFn: ({ name, body }: { name: string; body?: unknown }) => api.post(`/api/admin/jobs/${name}/run`, body),
-    ...opts,
+    onSuccess: () => {
+      refresh()
+      toast({ message: t('settings.jobs.queued') })
+    },
   })
   // only the changed key is sent, so the other caches keep following their
   // defaults; the sent hours show at once, a refusal refetches and remounts
@@ -77,16 +80,16 @@ export default function Data() {
       qc.setQueryData<AdminJobs>(['adminJobs'], (d) => d && { ...d, ttl: { ...(d.ttl ?? TTL_DEFAULTS), ...body } })
       return { prev }
     },
-    ...opts,
+    onSuccess: refresh,
     onError: (e: Error, _body, ctx) => {
-      setError(e.message)
+      fail(e)
       if (ctx?.prev) qc.setQueryData(['adminJobs'], ctx.prev)
       setRefused((n) => n + 1)
       qc.invalidateQueries({ queryKey: ['adminJobs'] })
     },
   })
 
-  if (!data) return null
+  if (!data) return <LoadGate error={isError} onRetry={() => void refetch()} />
 
   const ttl = data.ttl ?? TTL_DEFAULTS
   const commitTtl = (patch: Partial<TtlConfig>) => setTtl.mutate(patch)
@@ -168,7 +171,6 @@ export default function Data() {
   const storeRow = (s: DataStore) => {
     const label = storeLabel(t, s.name)
     const facts = [
-      t(`settings.jobs.data.kind.${s.kind}`),
       t('settings.jobs.data.rowCount', { n: fmtNum(s.rows) }),
       ...(s.kind === 'cache' && s.bytes > 0 ? [fmtBytes(s.bytes)] : []),
       ...(s.kind === 'cache' && s.ttlSec > 0 ? [t('settings.jobs.data.validFor', { ttl: fmtTtl(s.ttlSec) })] : []),
@@ -198,27 +200,16 @@ export default function Data() {
 
   return (
     <>
-      {error && (
-        <p className="sf-issue mb-3" role="alert">
-          {error}
-        </p>
-      )}
-
       {stores.length === 0 ? (
         <SettingsPanel title={t('settings.jobs.data.storesTitle')} desc={t('settings.jobs.data.hint')}>
           <p className="sf-note">{t('settings.jobs.empty')}</p>
         </SettingsPanel>
       ) : (
-        groups.map((g, i) => (
+        groups.map((g) => (
           <SettingsPanel
             key={g.kind}
             title={t(`settings.jobs.data.kindTitle.${g.kind}`)}
-            desc={
-              <>
-                {i === 0 && <>{t('settings.jobs.data.hint')} </>}
-                {t(`settings.jobs.data.kindHint.${g.kind}`)}
-              </>
-            }
+            desc={t(`settings.jobs.data.kindHint.${g.kind}`)}
           >
             {g.providers ? (
               g.providers.map((p) => (
@@ -241,12 +232,11 @@ export default function Data() {
         ))
       )}
 
-      <SettingsPanel id="import" title={t('legacy.title')} desc={t('legacy.sub')}>
+      <SettingsPanel id="import" title={t('legacy.title')}>
         <LegacyImport headingLevel={4} />
       </SettingsPanel>
 
-      <SettingsPanel danger title={t('settings.jobs.data.reset.title')}>
-        <p className="sf-note">{t('settings.jobs.data.dangerHint')}</p>
+      <SettingsPanel danger title={t('settings.jobs.data.reset.panel')} desc={t('settings.jobs.data.reset.intro')}>
         <div className="sf-acts">
           <Button variant="danger" disabled={stores.length === 0} onClick={() => setResetOpen(true)}>
             {t('settings.jobs.data.reset.button')}
@@ -282,7 +272,6 @@ function StoreView({ store, onGone }: { store: DataStore; onGone: () => void }) 
   const [q, setQ] = useUrlState('q')
   const [offset, setOffset] = useState(0)
   const dq = useDebounced(q, () => setOffset(0))
-  const [error, setError] = useState('')
   const cache = store.kind === 'cache'
   const scope = store.name.replace(/^cache:/, '')
   const label = storeLabel(t, store.name)
@@ -311,11 +300,7 @@ function StoreView({ store, onGone }: { store: DataStore; onGone: () => void }) 
     })
   const del = useMutation({
     mutationFn: (key: string) => api.del(`/api/admin/cache/${scope}/entries?key=${encodeURIComponent(key)}`),
-    onSuccess: () => {
-      setError('')
-      invalidate()
-    },
-    onError: (e: Error) => setError(e.message),
+    onSuccess: invalidate,
   })
   const flush = useMutation({
     mutationFn: () => api.del(`/api/admin/data/${encodeURIComponent(store.name)}`),
@@ -323,7 +308,6 @@ function StoreView({ store, onGone }: { store: DataStore; onGone: () => void }) 
       invalidate()
       onGone()
     },
-    onError: (e: Error) => setError(e.message),
   })
 
   const facts: [string, string][] = [
@@ -459,11 +443,6 @@ function StoreView({ store, onGone }: { store: DataStore; onGone: () => void }) 
           <Pager offset={offset} total={data?.total ?? 0} onOffset={setOffset} />
         </SettingsPanel>
       )}
-      {error && (
-        <p className="sf-issue mt-2" role="alert">
-          {error}
-        </p>
-      )}
     </div>
   )
 }
@@ -542,6 +521,11 @@ function ResetModal({ stores, onClose }: { stores: DataStore[]; onClose: () => v
               {t('settings.jobs.data.reset.doneKept', {
                 stores: result.kept.map((n) => storeLabel(t, n)).join(', '),
               })}
+            </p>
+            <p className="mt-2">
+              <Link className="t-link" to="/settings/jobs#activity" onClick={onClose}>
+                {t('settings.jobs.data.reset.watch')}
+              </Link>
             </p>
           </div>
         ) : (

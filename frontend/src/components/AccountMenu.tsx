@@ -2,7 +2,9 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 're
 import { BookOpen, ChevronUp, Info, LogOut, Paintbrush, Settings, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from 'fluid-lycoris'
 import { logout, useUpdateHint } from '../hooks'
+import { WIDE_MQ } from './PageActions'
 import ActionSheet, { type SheetAction } from './ActionSheet'
 
 /** A small dot on an icon's corner: a newer build is out. */
@@ -27,13 +29,15 @@ interface Entry {
 
 /**
  * What the account menu holds, one list for the sidebar's menu and the
- * phone's sheet: settings and the three places in it people look for most,
- * then the way out. The About entry carries the update dot.
+ * phone's sheet: settings and the places in it people look for most, then
+ * the way out. The About entry carries the update dot. A desktop opens
+ * Appearance as the first section of Settings, so it lists only one of them.
  */
 export function useAccountEntries(): { entries: Entry[]; update: boolean } {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const update = !!useUpdateHint()
+  const wide = useMediaQuery(WIDE_MQ)
   const icon = (I: typeof Settings, dot = false) => (
     <UpdateDot show={dot}>
       <I aria-hidden size="1.125rem" />
@@ -43,7 +47,9 @@ export function useAccountEntries(): { entries: Entry[]; update: boolean } {
   const entries: Entry[] = [
     { key: 'settings', label: t('nav.settings'), icon: icon(Settings), onClick: go('/settings') },
     { key: 'account', label: t('settings.nav.account'), icon: icon(UserRound), onClick: go('/settings/account') },
-    { key: 'general', label: t('nav.appearance'), icon: icon(Paintbrush), onClick: go('/settings/general') },
+    ...(wide
+      ? []
+      : [{ key: 'general', label: t('nav.appearance'), icon: icon(Paintbrush), onClick: go('/settings/general') }]),
     { key: 'rules', label: t('settings.nav.rules'), icon: icon(BookOpen), onClick: go('/rules') },
     { key: 'about', label: t('settings.nav.about'), icon: icon(Info, update), onClick: go('/settings/about') },
     { key: 'logout', label: t('app.logout'), icon: icon(LogOut), onClick: () => void logout() },

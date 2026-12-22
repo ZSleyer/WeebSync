@@ -105,4 +105,19 @@ describe('server form page', () => {
     expect(router.state.location.pathname).toBe('/settings/servers/new')
     expect(screen.getByLabelText('servers.name')).toHaveValue('half')
   })
+
+  it('drops the port of the old protocol on a switch and keeps a chosen one', async () => {
+    app('/settings/servers/7')
+    const port = await screen.findByLabelText('servers.port')
+    expect(port).toHaveValue(22)
+    const pick = (name: string) => {
+      fireEvent.click(screen.getByLabelText('servers.protocol'))
+      fireEvent.click(screen.getByRole('option', { name }))
+    }
+    pick('FTPS (TLS)')
+    expect(port).toHaveValue(null)
+    fireEvent.change(port, { target: { value: '2121' } })
+    pick('SFTP (SSH)')
+    expect(port).toHaveValue(2121)
+  })
 })

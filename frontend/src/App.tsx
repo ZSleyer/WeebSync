@@ -9,7 +9,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react'
-import { ArrowLeft, BellRing, Compass, RefreshCw, Search, Settings } from 'lucide-react'
+import { BellRing, CalendarDays, Compass, History, RefreshCw, Search, Settings, Trash2 } from 'lucide-react'
 import { DashboardIcon, FolderIcon } from './components/NavIcons'
 import {
   createBrowserRouter,
@@ -48,7 +48,6 @@ import PhoneHint from './components/PhoneHint'
 import { TransfersProvider } from './components/TransferSheet'
 import { AudioProvider, MiniPlayer } from './components/AudioPlayer'
 import { VideoMini, VideoProvider } from './components/VideoPlayer'
-import { useBack } from './components/playLinks'
 import { browserAnimated, RouteTransition, routeMotion, SectionMotion, topPage } from './components/RouteTransition'
 import { AccountMenu, AccountSheetButton } from './components/AccountMenu'
 import RedirectWithQuery from './components/RedirectWithQuery'
@@ -83,8 +82,15 @@ const PHONE_TABS = TABS
 const RULES_TO = '/rules'
 const SETTINGS = { to: '/settings', key: 'nav.settings', icon: Settings, motion: 'turn' }
 const NAV = [...TABS, SETTINGS]
-// what the palette can jump to: the nav plus the page of everything that needs the user
-const PALETTE_PAGES = [...NAV, { to: '/needs', key: 'needs.title', icon: BellRing }]
+// what the palette can jump to: the nav, the page of everything that needs the
+// user, and the screens that are otherwise only a link on another page
+const PALETTE_PAGES = [
+  ...NAV,
+  { to: '/needs', key: 'needs.title', icon: BellRing },
+  { to: '/watches?view=calendar', key: 'nav.calendar', icon: CalendarDays },
+  { to: '/history', key: 'history.title', icon: History },
+  { to: '/files/trash', key: 'trash.title', icon: Trash2 },
+]
 // the sync side of the colour code: their entries light up teal, not red
 const TEAL = ['/watches', '/files']
 // how long a page's entry runs (the last wipe and the widest rise) before
@@ -219,13 +225,16 @@ function RootLayout() {
 // already have a server report onboardingDone, so upgrades never see this.
 export function AdminGate({ email }: { email: string }) {
   const qc = useQueryClient()
-  const { data } = useQuery<{ onboardingDone?: boolean }>({
+  const { data, isLoading } = useQuery<{ onboardingDone?: boolean }>({
     queryKey: ['settings'],
     queryFn: () => api.get('/api/settings'),
   })
   // leaving the closing step: the settings already say done, so their refetch
   // changes nothing and would not render this again; the click does
   const [, rerender] = useReducer((n: number) => n + 1, 0)
+  // the answer decides between the wizard and the app: no shell flashes up
+  // for a fresh admin first (an error ends the wait and falls through)
+  if (isLoading) return loadingScreen
   // the wizard's closing step outlives the save that marks onboarding done
   if (data?.onboardingDone === false || safeGet('session', FINISHING_KEY))
     return (
@@ -243,16 +252,14 @@ export function AdminGate({ email }: { email: string }) {
 }
 
 /** Route meta the shell reads through useMatches(): the title key of a screen
- *  and, on a stacked screen, where its back link goes. */
+ *  and, on a stacked screen, where its back link goes: back through history
+ *  to where it was opened from, to `back` when opened by a direct link. */
 export interface RouteHandle {
   title?: string
   /** where the app bar's back link goes */
   back?: string
   /** the section this screen belongs to, for the document title */
   section?: string
-  /** a screen opened from many places goes back where it came from; `back`
-   *  is then only where a direct link leads */
-  backHistory?: boolean
   /** a full-screen media view (player, reader): on a phone the shell's bars,
    *  its notice row and the live pill step aside, and no route motion is
    *  left on the page; a desktop keeps its sidebar */
@@ -313,10 +320,22 @@ const unloaded = <M,>(load: () => Promise<M>, pick: (m: M) => ComponentType, fir
   }
 }
 // /settings/transfers was split: the hardware panel moved to Wiedergabe, the
-// rest is Downloads. Old bookmarks and search links keep landing on theirs.
+// rest sits with the download defaults. Old bookmarks and search links keep
+// landing on theirs.
 function TransfersRedirect() {
   const { hash } = useLocation()
-  return <RedirectWithQuery to={hash === '#hardware' ? '/settings/playback#hardware' : '/settings/downloads'} />
+  return <RedirectWithQuery to={hash === '#hardware' ? '/settings/playback#hardware' : '/settings/sync#transfer'} />
+}
+
+// A user's own AniList and TMDB account lives in Account, for everyone. Their
+// old address is an admin section, so a user who follows an old link to it is
+// sent on to the account page instead of back to the settings menu.
+function IntegrationsRoute({ children }: { children: ReactNode }) {
+  const { data: user } = useAuth()
+  const { hash } = useLocation()
+  if (!user?.isAdmin && (hash === '#anilist' || hash === '#tmdb'))
+    return <Navigate to={`/settings/account${hash}`} replace />
+  return <AdminRoute>{children}</AdminRoute>
 }
 
 const screen =
@@ -451,20 +470,20 @@ export const router = createBrowserRouter(
         <Route
           path="/play"
           lazy={() => import('./pages/Player').then((m) => ({ Component: m.default }))}
-          handle={{ ...h('player.title', '/files', 'nav.files'), backHistory: true, immersive: true }}
+          handle={{ ...h('player.title', '/files', 'nav.files'), immersive: true }}
         />
         {/* lazy as well: the readers and pdf.js only load when a file is opened */}
         <Route
           path="/view"
           lazy={() => import('./pages/Viewer').then((m) => ({ Component: m.default }))}
-          handle={{ ...h('viewer.title', '/files', 'nav.files'), backHistory: true, immersive: true }}
+          handle={{ ...h('viewer.title', '/files', 'nav.files'), immersive: true }}
         />
         {/* the rules have a page of their own, reached from the sidebar and
           from settings; on a phone it stacks on settings */}
         <Route
           path={RULES_TO}
           lazy={screen(rules, (m) => m.default)}
-          handle={{ title: 'settings.nav.rules', back: '/settings', backHistory: true }}
+          handle={{ title: 'settings.nav.rules', back: '/settings' }}
         />
         <Route path="/settings" element={<SettingsLayout />} handle={{ ...h('nav.settings'), ownTitle: true }}>
           <Route index element={<SettingsHub />} />
@@ -535,15 +554,7 @@ export const router = createBrowserRouter(
             handle={h('servers.editTitle', '/settings/servers', 'nav.settings')}
           />
           <Route path="transfers" element={<TransfersRedirect />} />
-          <Route
-            path="downloads"
-            lazy={screen(
-              () => import('./pages/settings/Downloads'),
-              (m) => m.default,
-              true,
-            )}
-            handle={inSettings('settings.nav.downloads')}
-          />
+          <Route path="downloads" element={<RedirectWithQuery to="/settings/sync#transfer" />} />
           <Route
             path="playback"
             lazy={screen(
@@ -566,8 +577,11 @@ export const router = createBrowserRouter(
             path="integrations"
             lazy={screen(
               () => import('./pages/settings/Integrations'),
-              (m) => m.default,
-              true,
+              (m) => () => (
+                <IntegrationsRoute>
+                  <m.default />
+                </IntegrationsRoute>
+              ),
             )}
             handle={inSettings('settings.nav.integrations')}
           />
@@ -597,7 +611,7 @@ export const router = createBrowserRouter(
             handle={h('settings.nav.data', '/settings/data', 'nav.settings')}
           />
           {/* merged sections: the old paths land on their panel */}
-          <Route path="email" element={<Navigate to="/settings/integrations#email" replace />} />
+          <Route path="email" element={<RedirectWithQuery to="/settings/notifications#email" />} />
           <Route path="users" element={<Navigate to="/settings/security#users" replace />} />
           <Route path="import" element={<Navigate to="/settings/data#import" replace />} />
         </Route>
@@ -642,8 +656,7 @@ function Shell({ email }: { email: string }) {
   // leaves of the screen; it steps aside while typing, as native apps do
   const keyboard = useKeyboardUp()
   const location = useLocation()
-  const { title, back, backHistory, immersive: fullScreen } = useScreen()
-  const goBack = useBack(back ?? '/')
+  const { title, back, immersive: fullScreen } = useScreen()
   // the header mark lights up while something transfers; same query the
   // sampler keeps alive, so this costs no extra request
   const { data: transferring = false } = useQuery({
@@ -786,18 +799,7 @@ function Shell({ email }: { email: string }) {
   const bar = (
     <header className="ws-top">
       {back ? (
-        <Link
-          to={back}
-          aria-label={t('nav.back')}
-          className="ws-iconbtn -ml-2"
-          onClick={(e) => {
-            if (!backHistory) return
-            e.preventDefault()
-            goBack()
-          }}
-        >
-          <ArrowLeft aria-hidden />
-        </Link>
+        <BackLink to={back} className="-ml-2" />
       ) : (
         <Link to="/" aria-label={t('nav.dashboard')} className="ws-top-mark">
           <Logo replayKey={location.pathname} className="h-5 w-auto" active={transferring} />
@@ -903,8 +905,8 @@ function Shell({ email }: { email: string }) {
                               <div ref={setTitleActions} className="ws-title-acts" />
                             </header>
                           )}
-                          {/* at most one one-time hint, above whatever page is open */}
-                          <Tips />
+                          {/* the one-time hint (the install tip) belongs to Today alone */}
+                          {onToday && <Tips />}
                           {/* no transform left on the page under a full-screen view:
                       it would be the containing block of its fixed overlay */}
                           <RouteTransition cls={immersive ? '' : motion.page}>

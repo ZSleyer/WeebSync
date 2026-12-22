@@ -89,7 +89,7 @@ describe('SyncDefaults', () => {
     const sent = put.mock.calls[0][1] as WatchDefaults
     expect(sent.kinds.series).toMatchObject({ localPath: '', subfolderSource: 'title', subfolderSeparator: '_' })
     // after the refetch the choice is still what the form shows
-    await screen.findByText('settings.saved')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('settings.saved'))
     fireEvent.click(within(kinds).getByRole('button', { name: 'watch.cat.series' }))
     expect(screen.getByRole('button', { name: 'watch.subfolderTitle' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('combobox', { name: 'watch.subfolderSeparator' })).toHaveTextContent('rename.sepUnderscore')

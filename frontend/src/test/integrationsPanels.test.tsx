@@ -219,7 +219,7 @@ describe('plex.tv watchlist link', () => {
     vi.spyOn(window, 'open').mockReturnValue(null)
     fireEvent.click(await screen.findByRole('button', { name: 'settings.plexWatchlistLink' }))
     release()
-    const link = await screen.findByRole('link', { name: 'settings.plexWatchlistOpen' })
+    const link = await screen.findByRole('link', { name: 'settings.plexOpenTab' })
     expect(link).toHaveAttribute('href', 'https://plex.tv/link#123')
     expect(link).toHaveAttribute('target', '_blank')
     fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }))

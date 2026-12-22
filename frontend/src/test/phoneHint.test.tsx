@@ -32,23 +32,10 @@ describe('PhoneHint', () => {
     return qc
   }
 
-  it('stays away once closed', async () => {
+  it('stays reachable after an old "do not show again"', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ dismissed: ['mobile-ui'] })
-    const qc = mount()
-    await waitFor(() => expect(qc.getQueryState(['tips'])?.status).toBe('success'))
-    expect(screen.queryByText('tips.phone')).toBeNull()
-  })
-
-  it('closes for good and tells the server', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({ dismissed: [] })
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ status: 'ok' })
     mount()
     expect(await screen.findByText('tips.phone')).toBeInTheDocument()
-    // jsdom has no popover: the button is reached without opening it
-    HTMLElement.prototype.hidePopover ??= () => {}
-    fireEvent.click(screen.getByRole('button', { name: 'tips.phoneOff', hidden: true }))
-    await waitFor(() => expect(screen.queryByText('tips.phone')).toBeNull())
-    expect(post).toHaveBeenCalledWith('/api/auth/tips/dismiss', { key: 'mobile-ui' })
   })
 
   it('copies the address over plain http, where there is no Clipboard API', async () => {

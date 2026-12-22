@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
 import { ConfirmProvider } from '../components/confirm'
 import { ApiTokenSection } from '../pages/settings/Security'
 import { api } from '../api'
@@ -17,11 +18,13 @@ function setup(apiTokenSet: boolean) {
   const post = vi.spyOn(api, 'post').mockResolvedValue({ token: 'new-token' })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={qc}>
-      <ConfirmProvider>
-        <ApiTokenSection />
-      </ConfirmProvider>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <ConfirmProvider>
+          <ApiTokenSection />
+        </ConfirmProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
   return post
 }

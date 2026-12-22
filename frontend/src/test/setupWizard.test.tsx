@@ -35,8 +35,11 @@ describe('Setup wizard', () => {
     const post = vi.spyOn(api, 'post')
     renderSetup()
     expect(screen.getByLabelText('login.email')).toBeTruthy()
-    fireEvent.click(screen.getByRole('switch'))
+    // the choice to close registration sits with the password account
+    expect(screen.getByRole('switch', { name: 'setup.closeRegistration' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'setup.noLocalAccount' }))
     expect(screen.queryByLabelText('login.email')).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'setup.closeRegistration' })).toBeNull()
     // the code from the server log is asked for on either path
     fireEvent.change(screen.getByLabelText('setup.token'), { target: { value: 'abcd-efgh' } })
     fireEvent.click(screen.getByRole('button', { name: 'setup.continue' }))
@@ -51,7 +54,7 @@ describe('Setup wizard', () => {
     vi.spyOn(api, 'get').mockResolvedValue({})
     vi.spyOn(api, 'post').mockResolvedValue({ oidcEnabled: true })
     renderSetup()
-    fireEvent.click(screen.getByRole('switch'))
+    fireEvent.click(screen.getByRole('switch', { name: 'setup.noLocalAccount' }))
     fireEvent.change(screen.getByLabelText('setup.token'), { target: { value: 'abcd-efgh' } })
     fireEvent.click(screen.getByRole('button', { name: 'setup.continue' }))
     const form = screen.getByRole('heading', { level: 2 }).closest('form')!
@@ -59,6 +62,11 @@ describe('Setup wizard', () => {
     await waitFor(() => expect(screen.getByText('setup.oidcReady')).toBeTruthy())
     // the submit button that had the focus is gone: the heading takes it
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 }))
+    // the rail no longer calls the now mandatory provider step optional
+    expect(screen.getAllByText('setup.optional')).toHaveLength(1)
+    // a wrong client ID is one step back, not a dead end
+    fireEvent.click(screen.getByRole('button', { name: 'setup.back' }))
+    expect(screen.getByLabelText('settings.oidcIssuer')).toBeTruthy()
   })
 
   it('still renders and steps on when the browser blocks site storage', async () => {

@@ -37,18 +37,6 @@
   }
 }
 
-.ws-rules-h1 {
-  display: none;
-  margin: 0 0 1rem;
-  font: 600 var(--fs-title-lg) / 1.15 var(--f-display);
-  letter-spacing: 0.01em;
-}
-@media (min-width: 64rem) {
-  .ws-rules-h1 {
-    display: block;
-  }
-}
-
 .ws-rules-body > section {
   margin-top: 0.5rem;
   scroll-margin-top: 4.5rem;

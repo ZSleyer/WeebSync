@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Data from '../pages/settings/Data'
 import { api } from '../api'
+import { ToastProvider } from '../components/toast'
 
 vi.mock(import('react-i18next'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -55,7 +56,9 @@ function setup() {
   render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
-        <Data />
+        <ToastProvider>
+          <Data />
+        </ToastProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   )
@@ -77,7 +80,7 @@ describe('TTL editor', () => {
     const el = await field('ttl-anilist')
     expect(el.value).toBe('24')
     type(el, '721')
-    await screen.findByText('hours must be 0..720 (0 = default)')
+    await screen.findByText(/hours must be 0\.\.720/)
     await waitFor(() => expect((document.getElementById('ttl-anilist') as HTMLInputElement).value).toBe('24'))
   })
 
@@ -92,7 +95,7 @@ describe('TTL editor', () => {
       return real(url)
     })
     type(el, '721')
-    await screen.findByText('hours must be 0..720 (0 = default)')
+    await screen.findByText(/hours must be 0\.\.720/)
     await waitFor(() => expect((document.getElementById('ttl-anilist') as HTMLInputElement).value).toBe('24'))
   })
 

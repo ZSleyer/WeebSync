@@ -82,7 +82,7 @@ export function DevicesSection() {
   return (
     <SettingsPanel id="devices" title={t('devices.title')} desc={t('devices.hint')}>
       <form onSubmit={submit} noValidate>
-        <SettingsField label={t('devices.code')} hint={t('devices.codeHint')} hintId={id + 'h'} htmlFor={id + 'c'}>
+        <SettingsField label={t('devices.code')} note={t('devices.codeNote')} noteId={id + 'h'} htmlFor={id + 'c'}>
           <Input
             id={id + 'c'}
             value={code}

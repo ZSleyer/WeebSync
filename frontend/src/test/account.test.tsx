@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
 import Account from '../pages/settings/Account'
 import { api } from '../api'
 
@@ -44,9 +45,11 @@ function setup() {
   })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={qc}>
-      <Account />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <Account />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
   return within(screen.getByRole('region', { name: 'account.totpTitle' }))
 }
@@ -90,6 +93,19 @@ describe('row actions name their row', () => {
     setup()
     expect(await screen.findByRole('button', { name: 'account.remove: Laptop' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'account.remove: YubiKey' })).toBeInTheDocument()
+  })
+
+  // the password the removal needs is typed in the add form below the list:
+  // the button stays live and takes the user there, with the reason in text
+  it('passkey removal without a password says why and focuses the password field', async () => {
+    setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'account.remove: Laptop' }))
+    const field = within(screen.getByRole('region', { name: 'account.passkeyTitle' })).getByLabelText(
+      'account.passwordCurrent',
+    )
+    expect(await screen.findByText('account.removeNeedsPassword')).toBeInTheDocument()
+    expect(field).toHaveFocus()
+    expect(field).toHaveAccessibleDescription('account.removeNeedsPassword')
   })
 
   it('ending a session names the session', async () => {

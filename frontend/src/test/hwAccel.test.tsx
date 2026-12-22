@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
 import HwAccelPanel from '../pages/settings/HwAccel'
 import { api } from '../api'
 import { copyText } from '../clipboard'
@@ -24,9 +25,11 @@ const report = {
 function setup() {
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => (url === '/api/admin/hwaccel' ? report : {}) as never)
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <HwAccelPanel />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <HwAccelPanel />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 

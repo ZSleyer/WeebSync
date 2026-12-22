@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { revealTransition, Segmented, SettingsField } from 'fluid-lycoris'
@@ -27,7 +27,6 @@ export default function Look() {
   const [scheme, setScheme] = useState<Scheme>(root.dataset.scheme === 'recoil' ? 'recoil' : 'lycoris')
   const [motion, setMotion] = useState(root.dataset.motion !== 'off')
   const [lang, setLang] = useState<LocalePref>(readLocalePref)
-  const schemeLabel = useId()
   const cards = useRef<(HTMLButtonElement | null)[]>([])
 
   const pickLang = (l: LocalePref) => {
@@ -70,7 +69,8 @@ export default function Look() {
   }
 
   return (
-    <SettingsPanel title={t('settings.look')} desc={t('settings.lookDesc')}>
+    // a phone has the name in its app bar already
+    <SettingsPanel title={<span className="max-lg:sr-only">{t('settings.look')}</span>} note={t('settings.lookDesc')}>
       <SettingsField label={t('settings.language')} hint={t('settings.languageHint')}>
         <Segmented
           aria-label={t('settings.language')}
@@ -90,11 +90,8 @@ export default function Look() {
           options={THEMES.map((th) => ({ value: th, label: t(`settings.theme_${th}`) }))}
         />
       </SettingsField>
-      <div className="t-sf">
-        <div className="t-sf-l">
-          <span id={schemeLabel}>{t('settings.scheme')}</span>
-        </div>
-        <div role="radiogroup" aria-labelledby={schemeLabel} className="set-schemes">
+      <SettingsField label={t('settings.scheme')} hint={t('settings.schemeHelp')}>
+        <div role="radiogroup" aria-label={t('settings.scheme')} className="set-schemes">
           {SCHEMES.map((s, i) => (
             <button
               key={s}
@@ -116,13 +113,11 @@ export default function Look() {
               </span>
               <span className="set-scheme-t">
                 <strong>{t(`settings.schemes.${s}`)}</strong>
-                <span>{t(`settings.schemeHint.${s}`)}</span>
               </span>
             </button>
           ))}
         </div>
-        <p className="t-sf-h">{t('settings.schemePair')}</p>
-      </div>
+      </SettingsField>
       <SwitchSetting
         label={t('settings.motion')}
         hint={t('settings.motionHint')}

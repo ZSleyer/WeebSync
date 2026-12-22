@@ -19,7 +19,7 @@ import {
 } from 'fluid-lycoris'
 import { api, type Media, type ScopeRule } from '../../api'
 import { useConfirm } from '../../components/confirm'
-import { useToast } from '../../components/toast'
+import { useFailToast, useToast } from '../../components/toast'
 import Loading from '../../components/Loading'
 import {
   basename,
@@ -32,6 +32,7 @@ import {
   Pager,
   useAdminJobs,
   useDebounced,
+  useHashPanel,
   type IndexServer,
   type MatchEntry,
   type MatchesResp,
@@ -41,6 +42,20 @@ import { DetectedMarks } from './DetectedMarks'
 import { LoadGate, SettingsPanel } from './ui'
 import MatchRouting from './MatchRouting'
 import './maintenance.css'
+
+// the sources as the rest of the app names them, not as the database does
+const sourceLabel = (t: (k: string) => string, source: string) =>
+  source === 'anilist'
+    ? t('remote.scopeAnime')
+    : source === 'anilist:manga'
+      ? t('remote.scopeManga')
+      : source === 'tmdb:tv'
+        ? t('remote.scopeTv')
+        : source === 'tmdb:movie'
+          ? t('remote.scopeMovie')
+          : source.startsWith('tvdb')
+            ? t('remote.scopeTvdb')
+            : source
 
 type Run = UseMutationResult<unknown, Error, { name: string; body?: unknown }>
 
@@ -58,22 +73,26 @@ interface ServerCardData {
 // every server as the danger at the end.
 export default function Matching() {
   const { t } = useTranslation()
+  useHashPanel()
   const qc = useQueryClient()
-  const [error, setError] = useState('')
+  const toast = useToast()
   const navigate = useNavigate()
   const { data, isError, refetch } = useAdminJobs()
 
+  // a refusal reaches the app-wide failure toast, which stays in view where
+  // the button is; the run only queues, so a success says where to watch it
   const opts = {
     onSuccess: () => {
-      setError('')
       qc.invalidateQueries({ queryKey: ['adminJobs'] })
       qc.invalidateQueries({ queryKey: ['adminData'] })
     },
-    onError: (e: Error) => setError(e.message),
   }
   const run = useMutation({
     mutationFn: ({ name, body }: { name: string; body?: unknown }) => api.post(`/api/admin/jobs/${name}/run`, body),
-    ...opts,
+    onSuccess: () => {
+      opts.onSuccess()
+      toast({ message: t('settings.jobs.queued') })
+    },
   })
   const flushIndex = useMutation({
     mutationFn: (id: number) => api.del(`/api/admin/index/${id}`),
@@ -104,15 +123,10 @@ export default function Matching() {
 
   return (
     <>
-      {error && (
-        <p className="sf-issue mb-3" role="alert">
-          {error}
-        </p>
-      )}
       <DetectedMarks />
       <MatchRouting />
 
-      <SettingsPanel title={t('nav.servers')} desc={t('settings.jobs.indexHint')}>
+      <SettingsPanel title={t('settings.jobs.indexTitle')} desc={t('settings.jobs.indexHint')}>
         {cards.length === 0 ? (
           <p className="sf-note">{t('settings.jobs.empty')}</p>
         ) : (
@@ -143,8 +157,7 @@ export default function Matching() {
       {/* which new folders get a catalog mark on their own: decided here, next to what they feed */}
       <ScopeRules />
 
-      <SettingsPanel danger title={t('settings.jobs.rematchAllServers')}>
-        <p className="sf-note">{t('settings.jobs.rematchAllServersHint')}</p>
+      <SettingsPanel danger title={t('settings.jobs.rematchTitle')} desc={t('settings.jobs.rematchAllServersHint')}>
         <div className="sf-acts">
           <Button
             variant="danger"
@@ -193,15 +206,16 @@ function ServerCard({
           <strong className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 truncate">{c.name}</span>
             {s && s.pendingDirs > 0 && (
-              <Badge tone="warn" className="tabular-nums">
+              <Badge tone="warn" className="ml-2 tabular-nums">
                 {t('settings.jobs.pending', { count: s.pendingDirs })}
               </Badge>
             )}
           </strong>
           {s && (
             <span className="tabular-nums">
-              {t('settings.jobs.entries', { n: fmtNum(s.rows) })} · {t('settings.jobs.dirs', { n: fmtNum(s.dirs) })} ·{' '}
-              {t('settings.jobs.oldestListing')} {fmtTs(s.stalestListedAt)}
+              {t('settings.jobs.entries', { count: s.rows, n: fmtNum(s.rows) })} ·{' '}
+              {t('settings.jobs.dirs', { count: s.dirs, n: fmtNum(s.dirs) })} · {t('settings.jobs.oldestListing')}{' '}
+              {fmtTs(s.stalestListedAt)}
             </span>
           )}
         </div>
@@ -250,7 +264,7 @@ function ServerCard({
 
       {c.matches.map((m) => (
         <div key={m.source} className="idx-row">
-          <span>{m.source}</span>
+          <span>{sourceLabel(t, m.source)}</span>
           <Badge tone="ok" className="tabular-nums">
             {t('settings.jobs.matched', { n: fmtNum(m.matched) })}
           </Badge>
@@ -259,7 +273,7 @@ function ServerCard({
           </Badge>
           <TextLink
             className="ms-1"
-            aria-label={`${t('settings.jobs.view')}: ${c.name} ${m.source}`}
+            aria-label={`${t('settings.jobs.view')}: ${c.name} ${sourceLabel(t, m.source)}`}
             onClick={() => onView(m)}
           >
             {t('settings.jobs.view')}
@@ -271,13 +285,13 @@ function ServerCard({
         <div className="sf-2">
           <NumField
             id={`idx-interval-${s.id}`}
-            label={t('settings.jobs.interval')}
+            label={`${t('settings.jobs.interval')} (${t('settings.jobs.zeroDefault')})`}
             value={s.intervalMin ?? INDEX_DEFAULTS.intervalMin}
             onCommit={(n) => onConfig({ intervalMin: n, batch: s.batch ?? INDEX_DEFAULTS.batch })}
           />
           <NumField
             id={`idx-batch-${s.id}`}
-            label={t('settings.jobs.batch')}
+            label={`${t('settings.jobs.batch')} (${t('settings.jobs.zeroDefault')})`}
             value={s.batch ?? INDEX_DEFAULTS.batch}
             onCommit={(n) => onConfig({ intervalMin: s.intervalMin ?? INDEX_DEFAULTS.intervalMin, batch: n })}
           />
@@ -335,6 +349,7 @@ function MatchesView({ stat }: { stat: MatchStat }) {
   const [offset, setOffset] = useState(0)
   const dq = useDebounced(q, () => setOffset(0))
   const [error, setError] = useState('')
+  const fail = useFailToast()
   // correction flow: which folder is being corrected + its media search
   const [correcting, setCorrecting] = useState<MatchEntry | null>(null)
   const [searchQ, setSearchQ] = useState('')
@@ -368,11 +383,7 @@ function MatchesView({ stat }: { stat: MatchStat }) {
   const del = useMutation({
     mutationFn: (folder: string) =>
       api.del(`/api/admin/matches?serverId=${stat.serverId}&folder=${encodeURIComponent(folder)}`),
-    onSuccess: () => {
-      setError('')
-      invalidate()
-    },
-    onError: (e: Error) => setError(e.message),
+    onSuccess: invalidate,
   })
 
   // search follows the entry's metadata source, like Browser's RematchDialog
@@ -409,7 +420,6 @@ function MatchesView({ stat }: { stat: MatchStat }) {
   // sets manual=1 server-side; mediaId 0 = manual unmatch ("Kein Match")
   const pick = async (entry: MatchEntry, mediaId: number) => {
     setPicking(true)
-    setError('')
     try {
       // filed under the source that was searched, which is the row's own;
       // without it the backend would use the folder's source, not the row's
@@ -422,7 +432,7 @@ function MatchesView({ stat }: { stat: MatchStat }) {
       setResults([])
       invalidate()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('app.error'))
+      fail(err)
     } finally {
       setPicking(false)
     }
@@ -547,6 +557,11 @@ function MatchesView({ stat }: { stat: MatchStat }) {
                         ))}
                       </ul>
                     )}
+                    {error && (
+                      <p className="sf-issue mt-2" role="alert">
+                        {error}
+                      </p>
+                    )}
                     {answered !== null && results.length === 0 && !error && (
                       <p className="sf-note mt-2" role="status">
                         {t('settings.jobs.correctNone', { q: answered })}
@@ -567,11 +582,6 @@ function MatchesView({ stat }: { stat: MatchStat }) {
         </Rows>
       )}
       <Pager offset={offset} total={data?.total ?? 0} onOffset={setOffset} />
-      {error && (
-        <p className="sf-issue mt-2" role="alert">
-          {error}
-        </p>
-      )}
     </div>
   )
 }
@@ -607,7 +617,7 @@ export function ScopeRules() {
   // the placeholders in words: "{n}-{n} {season}" reads as "#-# Jahreszeit"
   const shape = (s: string) => s.replaceAll('{n}', '#').replaceAll('{season}', t('servers.ruleSeason'))
   return (
-    <SettingsPanel title={t('servers.rules')} desc={t('servers.rulesHint')}>
+    <SettingsPanel id="rules" title={t('servers.rules')} desc={t('servers.rulesHint')}>
       <Rows>
         {rules.map((r) => (
           <Row

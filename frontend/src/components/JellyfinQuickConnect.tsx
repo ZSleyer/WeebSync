@@ -94,23 +94,21 @@ export default function JellyfinQuickConnect({
 
   return (
     <div className="sf-acts">
-      {code ? (
-        <span role="status">
-          <Trans i18nKey="settings.jellyfinCode" values={{ code }} components={{ b: <b className="font-mono" /> }} />
-        </span>
-      ) : (
-        <>
-          <Button size="sm" onClick={start} disabled={disabled}>
-            {label}
-          </Button>
-          {done && (
-            <span className="int-ok" role="status">
-              {t('settings.jellyfinSignedIn', { user: done })}
-            </span>
-          )}
-          {expired && <span role="status">{t('settings.plexWatchlistExpired')}</span>}
-        </>
+      {!code && (
+        <Button size="sm" onClick={start} disabled={disabled}>
+          {label}
+        </Button>
       )}
+      {/* there before its text, so a screen reader announces the code and the outcome */}
+      <span role="status" className="empty:hidden">
+        {code ? (
+          <Trans i18nKey="settings.jellyfinCode" values={{ code }} components={{ b: <b className="font-mono" /> }} />
+        ) : done ? (
+          <span className="int-ok">{t('settings.jellyfinSignedIn', { user: done })}</span>
+        ) : expired ? (
+          t('settings.plexWatchlistExpired')
+        ) : null}
+      </span>
     </div>
   )
 }

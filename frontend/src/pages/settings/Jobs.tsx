@@ -1,27 +1,38 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Button, Row, Rows, Select } from 'fluid-lycoris'
+import { Link } from 'react-router'
+import { Button, Help, Row, Rows, Select } from 'fluid-lycoris'
 import { api, type JobsStatus } from '../../api'
 import { jobFamily, jobLabel } from '../../jobs'
-import { fmtLogTime, LOG_COLOR, LOG_LEVELS, useAdminJobs, type LogLevel, type LogLine } from './maintenance'
-import { SettingsPanel } from './ui'
+import {
+  fmtLogTime,
+  LOG_COLOR,
+  LOG_LEVELS,
+  useAdminJobs,
+  useHashPanel,
+  type LogLevel,
+  type LogLine,
+} from './maintenance'
+import { LoadGate, SettingsPanel } from './ui'
 import './maintenance.css'
 
 // LogPanel is the admin live log: an SSE stream of backend records (backlog
 // first, then live) with a runtime level switch, a client-side level filter,
 // pause and clear. Modelled on useEvents (hooks.ts) but keeps its own capped
-// buffer instead of a react-query cache.
+// buffer instead of a react-query cache. Lines that arrive during a pause wait
+// in a second buffer, so resuming continues where the view stopped.
+const CAP = 500
+const capped = (lines: LogLine[]) => (lines.length > CAP ? lines.slice(lines.length - CAP) : lines)
+
 function LogPanel({ level }: { level: LogLevel }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [lines, setLines] = useState<LogLine[]>([])
   const [paused, setPaused] = useState(false)
   const [filter, setFilter] = useState<LogLevel | 'all'>('all')
-  const pausedRef = useRef(paused)
-  useEffect(() => {
-    pausedRef.current = paused
-  }, [paused])
+  const pausedRef = useRef(false)
+  const waiting = useRef<LogLine[]>([])
   const logRef = useRef<HTMLPreElement>(null)
 
   const setLevel = useMutation({
@@ -32,20 +43,30 @@ function LogPanel({ level }: { level: LogLevel }) {
   useEffect(() => {
     const es = new EventSource('/api/admin/logs/stream')
     es.onmessage = (ev) => {
-      if (pausedRef.current) return
       let line: LogLine
       try {
         line = JSON.parse(ev.data)
       } catch {
         return // ignore keepalive/malformed frames
       }
-      // cap at 500 so a chatty trace level can't grow the DOM unbounded
-      setLines((old) => (old.length >= 500 ? [...old.slice(old.length - 499), line] : [...old, line]))
+      // capped so a chatty trace level can't grow the DOM unbounded
+      if (pausedRef.current) waiting.current = capped([...waiting.current, line])
+      else setLines((old) => capped([...old, line]))
     }
     // a 401 (expired session) otherwise reconnect-loops forever; re-check auth
     es.onerror = () => qc.invalidateQueries({ queryKey: ['me'] })
     return () => es.close()
   }, [qc])
+
+  const togglePause = () => {
+    if (pausedRef.current) {
+      const late = waiting.current
+      waiting.current = []
+      setLines((old) => capped([...old, ...late]))
+    }
+    pausedRef.current = !pausedRef.current
+    setPaused(pausedRef.current)
+  }
 
   const shown = filter === 'all' ? lines : lines.filter((l) => l.level === filter)
 
@@ -67,35 +88,36 @@ function LogPanel({ level }: { level: LogLevel }) {
   return (
     <SettingsPanel id="log" title={t('settings.jobs.logs.title')} desc={t('settings.jobs.logs.hint')}>
       <div className="log-bar">
-        <Select
-          size="sm"
-          aria-label={t('settings.jobs.logs.level')}
-          title={t('settings.jobs.logs.level')}
-          value={level}
-          disabled={setLevel.isPending}
-          onChange={(e) => setLevel.mutate(e.target.value as LogLevel)}
-        >
-          {LOG_LEVELS.map((l) => (
-            <option key={l} value={l}>
-              {t('settings.jobs.logs.levelIs', { level: l })}
-            </option>
-          ))}
-        </Select>
-        <Select
-          size="sm"
-          aria-label={t('settings.jobs.logs.filter')}
-          title={t('settings.jobs.logs.filter')}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value as LogLevel | 'all')}
-        >
-          <option value="all">{t('settings.jobs.logs.showAll')}</option>
-          {LOG_LEVELS.map((l) => (
-            <option key={l} value={l}>
-              {t('settings.jobs.logs.showOnly', { level: l })}
-            </option>
-          ))}
-        </Select>
-        <Button size="sm" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+        <span className="flex items-center gap-1">
+          <label className="flex items-center gap-2 text-ctl-sm text-t-muted">
+            {t('settings.jobs.logs.level')}
+            <Select
+              size="sm"
+              value={level}
+              disabled={setLevel.isPending}
+              onChange={(e) => setLevel.mutate(e.target.value as LogLevel)}
+            >
+              {LOG_LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <Help about={t('settings.jobs.logs.level')}>{t('settings.jobs.logs.levelHelp')}</Help>
+        </span>
+        <label className="flex items-center gap-2 text-ctl-sm text-t-muted">
+          {t('settings.jobs.logs.filter')}
+          <Select size="sm" value={filter} onChange={(e) => setFilter(e.target.value as LogLevel | 'all')}>
+            <option value="all">{t('settings.jobs.logs.showAll')}</option>
+            {LOG_LEVELS.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <Button size="sm" aria-pressed={paused} onClick={togglePause}>
           {paused ? t('settings.jobs.logs.resume') : t('settings.jobs.logs.pause')}
         </Button>
         <Button size="sm" onClick={() => setLines([])}>
@@ -125,9 +147,10 @@ function LogPanel({ level }: { level: LogLevel }) {
 // have sections of their own.
 export default function Jobs() {
   const { t } = useTranslation()
+  useHashPanel()
   const qc = useQueryClient()
   const [error, setError] = useState('')
-  const { data } = useAdminJobs()
+  const { data, isError, refetch } = useAdminJobs()
   // the paused set lives on the small status endpoint, which the dashboard
   // reads too - one source, so the two views cannot disagree
   const { data: jobsStatus } = useQuery<JobsStatus>({
@@ -151,7 +174,7 @@ export default function Jobs() {
     onError: (e: Error) => setError(e.message),
   })
 
-  if (!data) return null
+  if (!data) return <LoadGate error={isError} onRetry={() => void refetch()} />
   const held = jobsStatus?.paused ?? []
   const idle = data.running.length === 0 && held.length === 0
 
@@ -162,7 +185,11 @@ export default function Jobs() {
           {error}
         </p>
       )}
-      <SettingsPanel id="activity" title={t('settings.jobs.activity')} desc={t('settings.jobs.hint')}>
+      <SettingsPanel
+        id="activity"
+        title={t('settings.jobs.activity')}
+        desc={`${t('settings.jobs.hint')} ${t('jobs.pausedNote')}`}
+      >
         {idle ? (
           <p className="sf-note">{t('settings.jobs.idleLine')}</p>
         ) : (
@@ -174,11 +201,7 @@ export default function Jobs() {
                   key={job}
                   leading={<span className="run-dot" />}
                   title={name}
-                  sub={
-                    <>
-                      {t('settings.jobs.running')} · <span className="font-mono">{job}</span>
-                    </>
-                  }
+                  sub={t('settings.jobs.running')}
                   trailing={
                     <Button
                       size="sm"
@@ -213,9 +236,12 @@ export default function Jobs() {
             ))}
           </Rows>
         )}
-        {held.length > 0 && <p className="sf-note">{t('jobs.pausedNote')}</p>}
         <p className="sf-note">
           {t('settings.jobs.watchSummary', { count: data.watch.count, min: data.watch.intervalMin })}
+          {' · '}
+          <Link className="t-link" to="/settings/sync#schedule">
+            {t('settings.jobs.changeInterval')}
+          </Link>
           {data.matchQueue > 0 && <> · {t('settings.jobs.queue', { count: data.matchQueue })}</>}
         </p>
       </SettingsPanel>
