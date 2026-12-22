@@ -15,7 +15,7 @@ import { createPortal, flushSync } from 'react-dom'
 import { matchPath, useLocation, useNavigate, type Location } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ExternalLink, FolderOpen, Languages, Pencil, RefreshCw, Share2, Trash2 } from 'lucide-react'
+import { ArrowLeft, FolderOpen, Languages, Pencil, RefreshCw, Share2, Trash2 } from 'lucide-react'
 import { Button, IconButton, TextLink, afterBackEntry, markOverflow, useBackEntry, useMediaQuery } from 'fluid-lycoris'
 import { api, mediaTitle, providerName, type Media, type MediaExtras, type Watch } from '../api'
 import type { Schemas } from '../api.gen'
@@ -26,7 +26,7 @@ import { useToast } from './toast'
 import { useAuth, useMediaServer, useNow } from '../hooks'
 import ActionMenu from './ActionMenu'
 import type { SheetAction } from './ActionSheet'
-import MediaDetail, { mediaLink } from './MediaDetail'
+import MediaDetail from './MediaDetail'
 import EpisodeList, { type EpisodeFolder } from './EpisodeList'
 import Loading from './Loading'
 import { filesLink, isVideo, playHref, viewHref, watchFolder } from './playLinks'
@@ -166,6 +166,18 @@ export function SeriesCardView({
 
 function ViewBody({ render, ...v }: Pick<CardViewProps, 'onGuard'> & { render: (v: CardViewProps) => ReactNode }) {
   return render({ ...v, inPage: true, className: 'anim-route-push' })
+}
+
+/** The page's "more": a menu, or - with a single entry - that entry as the button, one tap less. */
+function MoreActions({ label, title, actions }: { label: string; title: string; actions: SheetAction[] }) {
+  const only = actions.length === 1 && actions[0].icon ? actions[0] : undefined
+  if (only)
+    return (
+      <IconButton aria-label={only.label} title={only.label} onClick={only.onClick}>
+        {only.icon}
+      </IconButton>
+    )
+  return <ActionMenu label={label} title={title} actions={actions} />
 }
 
 /** The one way to open the series page, from any cover in the app. */
@@ -675,11 +687,12 @@ function SeriesCard({
           },
         ]
       : []),
-    ...((w.missing?.length ?? 0) > 0
+    // the lead has its check in the page's header; the others only here
+    ...(w !== lead
       ? [
           {
-            key: 'gaps',
-            label: t('series.fillGaps'),
+            key: 'check',
+            label: t('watch.checkNow'),
             icon: <RefreshCw aria-hidden size="1em" />,
             onClick: () =>
               void act.check(w.id).then((out) => {
@@ -718,21 +731,10 @@ function SeriesCard({
       onClick: () => void act.del(w).then((gone) => gone && mine.length === 1 && onClose()),
     },
   ]
-  const own = media ? mediaLink(source, media.id) : null
   const callerActions = cur.actions ?? []
   const menu: SheetAction[] = [
     ...(lead ? watchMenu(lead) : []),
     ...callerActions.filter((a) => a.more),
-    ...(own
-      ? [
-          {
-            key: 'provider',
-            label: t('series.openAt', { site: own.label }),
-            icon: <ExternalLink aria-hidden size="1em" />,
-            onClick: () => window.open(own.href, '_blank', 'noreferrer'),
-          },
-        ]
-      : []),
     ...(media
       ? [
           {
@@ -1026,7 +1028,15 @@ function SeriesCard({
               <div className="ws-d-acts">
                 {lead && (
                   <span data-action="check" className="contents">
-                    <CheckButton watchId={lead.id} act={act} />
+                    <CheckButton
+                      watchId={lead.id}
+                      act={act}
+                      label={
+                        (lead.missing?.length ?? 0) > 0
+                          ? t('series.sync.load', { count: lead.missing!.length })
+                          : undefined
+                      }
+                    />
                   </span>
                 )}
                 {lead && (
@@ -1049,7 +1059,7 @@ function SeriesCard({
                       {a.label}
                     </Button>
                   ))}
-                <ActionMenu label={t('series.moreActions', { name })} title={name} actions={menu} />
+                <MoreActions label={t('series.moreActions', { name })} title={name} actions={menu} />
                 {act.error && (
                   <p className="ws-d-err basis-full" role="status">
                     {act.error}
@@ -1080,14 +1090,6 @@ function SeriesCard({
             <div className="ws-d-body">
               {lead && stage > 0 && (
                 <div className="ws-d-aside ws-d-late">
-                  {(lead.missing?.length ?? 0) > 0 && (
-                    <CheckButton
-                      watchId={lead.id}
-                      act={act}
-                      variant="sync"
-                      label={t('series.sync.load', { count: lead.missing!.length })}
-                    />
-                  )}
                   <WatchExplain watch={lead} now={now} />
                   {asideMatch && (
                     <>

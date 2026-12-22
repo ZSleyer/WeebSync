@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import { AudioProvider, MiniPlayer, useAudio } from '../components/AudioPlayer'
@@ -42,8 +42,8 @@ describe('MiniPlayer', () => {
     expect(screen.getByText('01 Opening')).toBeInTheDocument()
     expect(screen.getByText('Album')).toBeInTheDocument()
     expect(document.documentElement.classList.contains('has-audio')).toBe(true)
-    // no stop button on the card: stopping lives in the playback panel
-    expect(screen.queryByRole('button', { name: 'viewer.stop' })).toBeNull()
+    // the card can end the music like the video's card can
+    expect(screen.getByRole('button', { name: 'viewer.stop' })).toBeInTheDocument()
     unmount()
     expect(document.documentElement.classList.contains('has-audio')).toBe(false)
   })
@@ -62,7 +62,7 @@ describe('MiniPlayer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'audio.repeat:audio.repeat_all' }))
     expect(screen.getByRole('button', { name: 'audio.repeat:audio.repeat_one' })).toBeInTheDocument()
     // stop from the panel ends the queue: the card goes
-    fireEvent.click(screen.getByRole('button', { name: 'viewer.stop' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'viewer.stop' }))
     expect(screen.queryByRole('region', { name: 'viewer.nowPlaying' })).toBeNull()
     localStorage.removeItem('viewer.repeat')
   })

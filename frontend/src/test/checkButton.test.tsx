@@ -43,6 +43,16 @@ describe('CheckButton', () => {
     await waitFor(() => expect(screen.getByRole('button').textContent).toContain('watch.checkDone:2'))
   })
 
+  it('refreshes the episode list and the tiles once its downloads have arrived', async () => {
+    const { qc } = setup({ status: 'checked', queued: [7, 8] })
+    const spy = vi.spyOn(qc, 'invalidateQueries')
+    await act(async () => fireEvent.click(screen.getByRole('button')))
+    expect(spy).not.toHaveBeenCalledWith({ queryKey: ['episode-files'] })
+    await act(async () => qc.setQueryData(['downloads'], [dl(7, 'done', 100), dl(8, 'done', 100)]))
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['episode-files'] }))
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['watch-episodes', 1] })
+  })
+
   it('says when a check found nothing new', async () => {
     setup({ status: 'checked' })
     await act(async () => fireEvent.click(screen.getByRole('button')))
@@ -76,27 +86,6 @@ describe('CheckButton failures and vanishing rows', () => {
     expect(screen.getByRole('button').textContent).not.toContain('watch.checkDone')
   })
 
-  it('shows failure on the sync button instead of all here', async () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
-    qc.setQueryData(['downloads'], [dl(7, 'queued'), dl(8, 'queued')])
-    const check = vi.fn(async () => ({ status: 'checked', queued: [7, 8] }) as WatchCheck)
-    render(
-      <QueryClientProvider client={qc}>
-        <CheckButton
-          watchId={1}
-          act={{ check, checking: new Set<number>() } as unknown as ReturnType<typeof useWatchActions>}
-          variant="sync"
-        />
-      </QueryClientProvider>,
-    )
-    const b = screen.getByRole('button')
-    await act(async () => fireEvent.click(b))
-    await act(async () => qc.setQueryData(['downloads'], [dl(7, 'done', 100), dl(8, 'canceled', 0)]))
-    await waitFor(() => expect(b).toHaveAttribute('data-state', 'error'))
-    expect(b.textContent).not.toContain('series.sync.allHere')
-    expect(b.textContent).toContain('watch.checkFailedDl:1')
-  })
-
   it('becomes a button again when the followed rows are removed', async () => {
     const { qc, check } = setup({ status: 'checked', queued: [7, 8] })
     await act(async () => fireEvent.click(screen.getByRole('button')))
@@ -116,34 +105,7 @@ describe('CheckButton failures and vanishing rows', () => {
   })
 })
 
-describe('CheckButton as the sync button', () => {
-  it('fills while the missing episodes load and settles on all here', async () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
-    qc.setQueryData(['downloads'], [dl(7, 'queued'), dl(8, 'queued')])
-    const check = vi.fn(async () => ({ status: 'checked', queued: [7, 8] }) as WatchCheck)
-    render(
-      <QueryClientProvider client={qc}>
-        <CheckButton
-          watchId={1}
-          act={{ check, checking: new Set<number>() } as unknown as ReturnType<typeof useWatchActions>}
-          variant="sync"
-          label="2 laden"
-        />
-      </QueryClientProvider>,
-    )
-    const b = screen.getByRole('button')
-    expect(b).toHaveClass('ws-syncbtn')
-    expect(b).toHaveAttribute('data-state', 'idle')
-    expect(b.textContent).toContain('2 laden')
-    await act(async () => fireEvent.click(b))
-    expect(b).toHaveAttribute('data-state', 'run')
-    await act(async () => qc.setQueryData(['downloads'], [dl(7, 'done', 100), dl(8, 'running', 50)]))
-    await waitFor(() => expect(b.style.getPropertyValue('--p')).toBe('0.75'))
-    await act(async () => qc.setQueryData(['downloads'], [dl(7, 'done', 100), dl(8, 'done', 100)]))
-    await waitFor(() => expect(b).toHaveAttribute('data-state', 'done'))
-    expect(b.textContent).toContain('series.sync.allHere')
-  })
-
+describe('CheckButton announcements', () => {
   it('names the button by its visible label and keeps the live status outside it', async () => {
     setup({ status: 'checked', queued: [7, 8] })
     expect(screen.getByRole('button', { name: 'watch.checkNow' })).toBeInTheDocument()

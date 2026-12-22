@@ -20,8 +20,6 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   GalleryVertical,
   LayoutGrid,
   List,
@@ -33,8 +31,9 @@ import {
   SkipForward,
   X,
 } from 'lucide-react'
-import { buttonClass, Dialog, EmptyState, Segmented } from 'fluid-lycoris'
+import { buttonClass, Dialog, EmptyState, Help, Segmented } from 'fluid-lycoris'
 import { api, type Entry } from '../api'
+import { BackLink } from '../components/BackLink'
 import Loading from '../components/Loading'
 import { AudioPanel, useAudio } from '../components/AudioPlayer'
 import { useImmersive } from '../components/useImmersive'
@@ -95,13 +94,45 @@ function ViewerView({ server, path }: { server: number; path: string }) {
   const { t } = useTranslation()
   const name = path.split('/').pop() || path
   const kind = viewKind(name)
-  if (!path || !kind) return <EmptyState>{t('viewer.unsupported')}</EmptyState>
+  if (!path || !kind)
+    return (
+      <PlainFrame server={server} path={path} title={name}>
+        <EmptyState>{t('viewer.unsupported')}</EmptyState>
+      </PlainFrame>
+    )
   // a song plays in the app's one audio element and keeps the shell around it
   if (kind === 'audio') return <AudioView server={server} path={path} />
   return (
     <ReaderFrame server={server} path={path} title={stem(name)} themed={kind === 'epub'}>
       <Body kind={kind} server={server} path={path} />
     </ReaderFrame>
+  )
+}
+
+/** The way out for the full-screen views that have no reader bars: a song and a file this page cannot show. */
+function PlainFrame({
+  server,
+  path,
+  title,
+  children,
+}: {
+  server: number
+  path: string
+  title?: string
+  children: ReactNode
+}) {
+  return (
+    <div className="ws-au-page">
+      <div className="mb-3 flex items-center gap-2">
+        <BackLink to={filesLink(server, parentOf(path))} className="-ml-2" />
+        {title && (
+          <b className="min-w-0 truncate" title={path}>
+            {title}
+          </b>
+        )}
+      </div>
+      {children}
+    </div>
   )
 }
 
@@ -248,11 +279,12 @@ function ReaderFrame({
         }}
         onKeyDown={(e) => {
           if (e.key !== 'Escape' || e.defaultPrevented || document.fullscreenElement) return
+          // an open ? takes the Escape first and closes alone
+          if (root.current?.querySelector('.t-help-btn[aria-expanded="true"]')) return
           e.preventDefault()
           close()
         }}
       >
-        {children}
         <div ref={bars} className="ws-rd-top">
           <button
             type="button"
@@ -281,6 +313,7 @@ function ReaderFrame({
             </button>
           )}
         </div>
+        {children}
       </div>
     </FrameCtx.Provider>
   )
@@ -298,17 +331,43 @@ function FrameTools({ children }: { children: ReactNode }) {
   return slot ? createPortal(children, slot) : null
 }
 
-/** A loading line or an error in the middle of the reader. */
-function ReaderState({ loading, error, label }: { loading?: boolean; error?: unknown; label?: string }) {
+/**
+ * A loading line or an error in the middle of the reader. An error keeps the
+ * bars up (there is nothing to read, and they hold the way out) and offers
+ * another try; the text from the backend comes under the translated line.
+ */
+function ReaderState({
+  loading,
+  error,
+  label,
+  onRetry,
+}: {
+  loading?: boolean
+  error?: unknown
+  label?: string
+  onRetry?: () => void
+}) {
   const { t } = useTranslation()
+  const frame = useFrame()
+  const stay = useEffectEvent(() => frame.setAutohide(false))
+  useEffect(() => {
+    if (!loading) stay()
+  }, [loading])
+  const detail = error instanceof Error ? error.message : ''
   return (
     <div className="ws-rd-state">
       {loading ? (
         <Loading size="lg" label={label} />
       ) : (
-        <p role="alert">
-          {t('viewer.loadError')} {error instanceof Error ? error.message : ''}
-        </p>
+        <div role="alert" className="grid justify-items-center gap-3">
+          <p>{t('viewer.loadError')}</p>
+          {detail && <p className="text-sm opacity-70">{detail}</p>}
+          {onRetry && (
+            <button type="button" className={buttonClass()} onClick={onRetry}>
+              {t('app.tryAgain')}
+            </button>
+          )}
+        </div>
       )}
     </div>
   )
@@ -359,18 +418,6 @@ export type PageLayout = 'single' | 'double' | 'scroll'
 
 // a spread opens on an odd page: the cover stands alone, then 1+2, 3+4 …
 export const spreadOf = (p: number) => (p === 0 ? 0 : p - ((p - 1) % 2))
-
-const HINT_KEY = 'viewer.hinted'
-/** the first open on this device explains the taps, once */
-const firstOpen = () => {
-  try {
-    if (localStorage.getItem(HINT_KEY)) return false
-    localStorage.setItem(HINT_KEY, '1')
-    return true
-  } catch {
-    return false
-  }
-}
 
 /** What follows the last page: the next volume of the folder, the cover of the title. */
 export interface PagedEnd {
@@ -438,7 +485,6 @@ export function Paged({
   const [overview, setOverview] = useState(false)
   // past the last page: the end of the volume stands in for a page
   const [ended, setEnded] = useState(false)
-  const [hint] = useState(firstOpen)
   const isRtl = rtl === '1'
   const scroll = layout === 'scroll'
   const box = useRef<HTMLDivElement>(null)
@@ -635,15 +681,7 @@ export function Paged({
             : t('reader.bookRead')
           : t('reader.endReached')}
       </h3>
-      {done && (
-        <p>
-          {end?.next
-            ? nextVol != null
-              ? t('reader.nextOnDisk', { n: nextVol })
-              : t('reader.nextOnDiskPlain')
-            : t('reader.newest')}
-        </p>
-      )}
+      {done && !end?.next && <p>{t('reader.newest')}</p>}
       <div className="ws-rd-end-acts">
         {end?.next && (
           <ReplaceLink to={end.next.href} className={buttonClass({ variant: 'primary' })}>
@@ -654,7 +692,7 @@ export function Paged({
           {t('viewer.fromStart')}
         </button>
         <button type="button" className={buttonClass()} onClick={frame.close}>
-          {t('reader.overview')}
+          {t('common.close')}
         </button>
       </div>
     </div>
@@ -751,6 +789,12 @@ export function Paged({
   return (
     <>
       <FrameSub>{end?.volume != null ? t('reader.volumeSub', { n: end.volume, page: pageText }) : pageText}</FrameSub>
+      {/* the taps explained once, on demand; the strip only has the middle tap */}
+      {!scroll && count > 1 && (
+        <FrameTools>
+          <Help>{t('reader.hint')}</Help>
+        </FrameTools>
+      )}
       {/* the page: focusable so the keys work right away; the taps and drags
         are the pointer's shortcut for the slider and keys, not the only way */}
       <div
@@ -774,13 +818,6 @@ export function Paged({
         {body}
         {ended && !scroll && endView}
       </div>
-      {hint && !scroll && (
-        <div className="ws-rd-hint" aria-hidden>
-          <ChevronLeft />
-          <span>{t('reader.hint')}</span>
-          <ChevronRight />
-        </div>
-      )}
       <div className="ws-rd-bottom">
         <div className="ws-rd-sl">
           <input
@@ -797,38 +834,41 @@ export function Paged({
             {count2} / {count}
           </span>
         </div>
-        <div className="ws-rd-tools" role="group" aria-label={t('viewer.layout')}>
-          {tool(undefined, () => setOverview(true), <LayoutGrid aria-hidden />, t('reader.pages'))}
-          {tool(
-            undefined,
-            () => setRtl(isRtl ? '0' : '1'),
-            <ArrowLeftRight aria-hidden />,
-            dirText,
-            t('reader.dirIs', { dir: dirText }),
-          )}
-          {layout === 'single' &&
-            tool(
+        {count > 1 && (
+          <div className="ws-rd-tools" role="group" aria-label={t('viewer.layout')}>
+            {tool(undefined, () => setOverview(true), <LayoutGrid aria-hidden />, t('reader.pages'))}
+            {!scroll &&
+              tool(
+                undefined,
+                () => setRtl(isRtl ? '0' : '1'),
+                <ArrowLeftRight aria-hidden />,
+                dirText,
+                t('reader.dirIs', { dir: dirText }),
+              )}
+            {layout === 'single' &&
+              tool(
+                undefined,
+                () => setFit(fit === 'height' ? 'width' : 'height'),
+                fit === 'height' ? <MoveVertical aria-hidden /> : <MoveHorizontal aria-hidden />,
+                fitText,
+                t('reader.fitIs', { fit: fitText }),
+              )}
+            {tool(
+              layout === 'double',
+              () => setLayoutTo(layout === 'double' ? 'single' : 'double'),
+              <BookOpen aria-hidden />,
+              t('viewer.layout_double'),
               undefined,
-              () => setFit(fit === 'height' ? 'width' : 'height'),
-              fit === 'height' ? <MoveVertical aria-hidden /> : <MoveHorizontal aria-hidden />,
-              fitText,
-              t('reader.fitIs', { fit: fitText }),
+              'ws-rd-desk',
             )}
-          {tool(
-            layout === 'double',
-            () => setLayoutTo(layout === 'double' ? 'single' : 'double'),
-            <BookOpen aria-hidden />,
-            t('viewer.layout_double'),
-            undefined,
-            'ws-rd-desk',
-          )}
-          {tool(
-            scroll,
-            () => setLayoutTo(scroll ? 'single' : 'scroll'),
-            <GalleryVertical aria-hidden />,
-            t('reader.scroll'),
-          )}
-        </div>
+            {tool(
+              scroll,
+              () => setLayoutTo(scroll ? 'single' : 'scroll'),
+              <GalleryVertical aria-hidden />,
+              t('reader.scroll'),
+            )}
+          </div>
+        )}
       </div>
       {overview && (
         <ReaderSheet title={t('reader.pages')} wide onClose={() => setOverview(false)}>
@@ -1010,7 +1050,7 @@ function BookView({ server, path }: { server: number; path: string }) {
     retry: false,
   })
   if (book.isPending) return <ReaderState loading label={t('viewer.unpacking')} />
-  if (book.error) return <ReaderState error={book.error} />
+  if (book.error) return <ReaderState error={book.error} onRetry={() => void book.refetch()} />
   const b = book.data
   if (b.kind === 'epub') return <EpubView base={b.base} server={server} path={path} onDead={revive} onAlive={alive} />
   if (b.kind === 'sheet') return <SheetView base={b.base} path={path} />
@@ -1130,7 +1170,7 @@ function EpubView({
     return () => ctl.abort()
   }, [base, href])
   if (data.isPending) return <ReaderState loading />
-  if (data.error) return <ReaderState error={data.error} />
+  if (data.error) return <ReaderState error={data.error} onRetry={() => void data.refetch()} />
   const ch = data.data.chapters
   if (!ch.length) return <ReaderState error={new Error(t('viewer.noChapters'))} />
   const i = Math.min(Math.max(at, 0), ch.length - 1)
@@ -1342,7 +1382,7 @@ function SheetView({ base, path }: { base: string; path: string }) {
   const data = useQuery({ queryKey: ['sheets', base], queryFn: () => loadSheets(base, path), staleTime: Infinity })
   const [at, setAt] = useState(0)
   if (data.isPending) return <ReaderState loading />
-  if (data.error) return <ReaderState error={data.error} />
+  if (data.error) return <ReaderState error={data.error} onRetry={() => void data.refetch()} />
   const sheets = data.data
   const sheet = sheets[Math.min(at, sheets.length - 1)]
   if (!sheet) return <ReaderState error={new Error(t('viewer.emptySheet'))} />
@@ -1439,7 +1479,7 @@ function TextView({ server, path }: { server: number; path: string }) {
     },
   })
   if (text.isPending) return <ReaderState loading />
-  if (text.error) return <ReaderState error={text.error} />
+  if (text.error) return <ReaderState error={text.error} onRetry={() => void text.refetch()} />
   const ext = (name.split('.').pop() ?? '').toUpperCase()
   return (
     <div
@@ -1470,6 +1510,7 @@ function TextView({ server, path }: { server: number; path: string }) {
  * on when this page is left; the mini player keeps it in reach meanwhile.
  */
 function AudioView({ server, path }: { server: number; path: string }) {
+  const { t } = useTranslation()
   const folder = useQuery(folderOf(server, path))
   const audio = useAudio()
   const entries = folder.data ?? []
@@ -1482,7 +1523,7 @@ function AudioView({ server, path }: { server: number; path: string }) {
 
   // opening a track plays it, with its folder as the queue; the track already
   // playing (back from the mini player) just carries on
-  const begin = useEffectEvent(() => {
+  const begin = () => {
     const cur = audio.track
     if (cur?.path === path && audio.queue?.server === server) return
     const list = tracks.some((e) => e.path === path) ? tracks : [{ name, path, isDir: false, size: 0, modTime: '' }]
@@ -1493,14 +1534,22 @@ function AudioView({ server, path }: { server: number; path: string }) {
       album: parentOf(path).split('/').pop() ?? '',
       cover,
     })
-  })
+  }
+  const beginOnLoad = useEffectEvent(begin)
   useEffect(() => {
-    if (!folder.isPending) begin()
+    if (!folder.isPending) beginOnLoad()
   }, [folder.isPending])
 
   return (
-    <div className="ws-au-page">
-      <AudioPanel heading />
-    </div>
+    // the panel's heading is the title; after a stop the page offers the track again
+    <PlainFrame server={server} path={path}>
+      {audio.track ? (
+        <AudioPanel heading />
+      ) : (
+        <button type="button" className={buttonClass()} disabled={folder.isPending} onClick={begin}>
+          {t('player.play')}
+        </button>
+      )}
+    </PlainFrame>
   )
 }

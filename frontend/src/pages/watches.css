@@ -265,8 +265,6 @@
   .w-sort { height: var(--hit); }
 }
 .w-sort-dir { color: var(--accent-2); }
-.w-sort-opt { display: grid; gap: 0.125rem; }
-.w-sort-opt small { font-size: 0.75rem; color: var(--fg-3); }
 .w-count { margin-left: 0.3125rem; font-size: 0.75rem; color: var(--fg-3); font-variant-numeric: tabular-nums; font-weight: 400; }
 
 /* ── the list: the same tiles as hairline rows ── */
@@ -456,6 +454,27 @@
 }
 .w-ag .w-ag-state[data-tone='ok'] {
   color: var(--ok);
+}
+/* a phone has no room beside the title: the countdown stands under it */
+@media (width < 40rem) {
+  .w-ag {
+    display: grid;
+    grid-template: 'cov time t' auto 'cov time state' auto / 2.75rem 2.875rem minmax(0, 1fr);
+    align-content: center;
+    row-gap: 0;
+  }
+  .w-ag .w-ag-cov {
+    grid-area: cov;
+  }
+  .w-ag time {
+    grid-area: time;
+  }
+  .w-ag .w-ag-t {
+    grid-area: t;
+  }
+  .w-ag .w-ag-state {
+    grid-area: state;
+  }
 }
 .w-file {
   display: block;

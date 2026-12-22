@@ -70,7 +70,6 @@ import { useImmersive } from '../components/useImmersive'
 import { useVideo } from '../components/VideoPlayer'
 import { docPipApi, floating } from '../components/docPip'
 import PlayerInfo, {
-  CODEC_NAMES,
   bareTitle,
   episodeCode,
   trackLabel,
@@ -458,6 +457,8 @@ function PlayerView({
   // the first picture and a bare spinner looked like it would never end
   const [loadStep, setLoadStep] = useState('')
   const [loadError, setLoadError] = useState(false)
+  // bumped by "try again" after a fatal stream error: the source effect starts over
+  const [attempt, setAttempt] = useState(0)
   // the server's side of the wait in numbers, asked every second while the
   // words show: a share and the time left for a segment being converted,
   // else what was read from a remote file so far
@@ -582,7 +583,7 @@ function PlayerView({
       v.removeEventListener('loadedmetadata', onMeta)
       h.destroy()
     }
-  }, [data, hls, src, audioIdx, burn, copy, acopy, videoOk, serverStep])
+  }, [data, hls, src, audioIdx, burn, copy, acopy, videoOk, serverStep, attempt])
 
   // watchdog: playing, but no picture - the browser cannot decode this codec
   // after all, so the server transcodes it
@@ -1413,19 +1414,19 @@ function PlayerView({
     )
   if (!data)
     return frame(
-      <p className="t-player-step t-player-step--err" role="alert">
-        {info.error?.message}
-      </p>,
+      <>
+        <p className="t-player-step t-player-step--err" role="alert">
+          {info.error?.message}
+        </p>
+        <button type="button" className="t-player-pill t-player-pill--go mt-3" onClick={() => info.refetch()}>
+          {t('player.retry')}
+        </button>
+      </>,
     )
 
   const subLabel = subTrack ? trackLabel(subTrack, 0) : t('player.subOff')
   const audioTrack = data?.audio.find((a) => a.index === audioIdx)
   const audioLabel = audioTrack ? trackLabel(audioTrack, 0) : ''
-  const v = data.video
-  const facts = [
-    v && `${CODEC_NAMES[v.codec] ?? v.codec.toUpperCase()}${v.pixFmt?.includes('10') ? ' 10-bit' : ''}`,
-    v && v.height > 0 && `${v.height}p`,
-  ].filter(Boolean)
   const mode = !hls ? 'direct' : copy ? 'copy' : 'transcode'
 
   const serverName = server
@@ -1466,23 +1467,20 @@ function PlayerView({
               <b>{heading}</b>
               {subline && <span>{subline}</span>}
             </span>
-            <span className="t-player-chips">
-              <span className="t-player-chip" title={server ? t('player.fromServer') : t('player.fromLocal')}>
-                {serverName}
-              </span>
-              {facts.map((f) => (
-                <span key={f as string} className="t-player-chip">
-                  {f}
+            {/* playing the file as it is is the normal case and needs no word;
+                server, codec and size are in the file details under the picture */}
+            {mode !== 'direct' && (
+              <span className="t-player-chips">
+                <span className="t-player-chip t-player-mode" data-mode={mode}>
+                  {t(`player.mode_${mode}`)}
                 </span>
-              ))}
-              <span
-                className="t-player-chip t-player-mode"
-                data-mode={mode}
-                title={mode === 'transcode' ? t('player.transcoding') : undefined}
-              >
-                {t(`player.mode_${mode}`)}
               </span>
-            </span>
+            )}
+          </div>
+
+          {/* what the viewer must not miss stays while the bands fade: the
+              sound a browser held back, the subtitles still loading, a failure */}
+          <div className="t-player-pills" {...{ noautohide: '' }}>
             {mutedStart && (
               <button
                 type="button"
@@ -1550,6 +1548,15 @@ function PlayerView({
                 <Waited key={loadStep} text={t(loadStep || serverStep)} detail={statusDetail} />
               )}
             </span>
+            {loadError && (
+              <button
+                type="button"
+                className="t-player-pill t-player-pill--go t-player-retry"
+                onClick={() => setAttempt((n) => n + 1)}
+              >
+                {t('player.retry')}
+              </button>
+            )}
             <MediaPlayButton className="t-player-bigplay" />
             <span className="t-player-flash" data-side="fwd" data-on={flash?.side === 'fwd' || undefined} aria-hidden>
               {flash?.side === 'fwd' && `+ ${flash.secs} s`}
@@ -1670,10 +1677,10 @@ function PlayerView({
                 }}
               />
             </MediaSettingsMenuItem>
-            {textSubs && (
-              <MediaSettingsMenuItem>
+            {data.subs.some((s) => !s.image) && (
+              <MediaSettingsMenuItem {...{ disabled: textSubs ? undefined : '' }}>
                 {t('player.subSize')}
-                <span slot="description">{sizeLabel(subSize)}</span>
+                <span slot="description">{textSubs ? sizeLabel(subSize) : t('player.subSizeText')}</span>
                 <TrackMenu
                   title={t('player.subSize')}
                   value={subSize}

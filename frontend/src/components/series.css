@@ -270,9 +270,6 @@ html[data-overlay] .app-shell > main > * {
 .ws-d-main {
   display: contents;
 }
-.ws-d-aside > .ws-syncbtn {
-  order: 1;
-}
 .ws-d-aside > .ws-d-sync {
   order: 2;
 }
@@ -674,61 +671,6 @@ html[data-overlay] .app-shell > main > * {
 }
 .ws-d-threads a:hover strong {
   text-decoration: underline;
-}
-
-/* ── the sync button: teal, full width; fills while it loads ── */
-.ws-syncbtn {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-height: 3rem;
-  margin-bottom: 1.25rem;
-  border-radius: var(--r-ctl);
-  background: var(--accent-2);
-  color: var(--on-accent-2);
-  font-weight: 600;
-  overflow: hidden;
-  transition:
-    background var(--dur-3),
-    color var(--dur-3);
-}
-.ws-syncbtn:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
-.ws-syncbtn > .ws-syncbtn-fill {
-  position: absolute;
-  inset: 0;
-  background: var(--accent-2);
-  opacity: 0;
-  transform-origin: left;
-  transform: scaleX(var(--p, 0));
-  transition:
-    transform 500ms var(--ease-out),
-    opacity var(--dur-2);
-}
-.ws-syncbtn > .t-slot,
-.ws-syncbtn > span:last-child {
-  position: relative;
-}
-.ws-syncbtn[data-state='run'] {
-  background: color-mix(in oklab, var(--accent-2) 22%, var(--bg));
-  color: var(--fg);
-}
-.ws-syncbtn[data-state='run'] > .ws-syncbtn-fill {
-  opacity: 0.35;
-}
-.ws-syncbtn[data-state='done'] {
-  background: transparent;
-  color: var(--ok);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.ws-syncbtn[data-state='error'] {
-  background: transparent;
-  color: var(--err);
-  box-shadow: inset 0 0 0 1px var(--err);
 }
 
 /* ── the sync explanation ── */

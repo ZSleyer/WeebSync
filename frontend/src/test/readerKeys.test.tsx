@@ -26,7 +26,6 @@ afterEach(() => {
 function open() {
   vi.spyOn(api, 'get').mockResolvedValue([pic('a.jpg'), pic('b.jpg'), pic('c.jpg')] as never)
   // the first-open hint is shown once; not in these tests
-  localStorage.setItem('viewer.hinted', '1')
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>

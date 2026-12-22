@@ -57,7 +57,7 @@
 @media (width >= 64rem) {
   .ws-au-cover { width: 220px; }
 }
-.ws-au-meta h3 { font: 600 1.1875rem/1.25 var(--f-display); margin: 0 0 2px; overflow-wrap: anywhere; }
+.ws-au-meta :is(h2, h3) { font: 600 1.1875rem/1.25 var(--f-display); margin: 0 0 2px; overflow-wrap: anywhere; }
 .ws-au-meta p { margin: 0 0 14px; color: var(--fg-3); font-size: 0.875rem; }
 
 /* the scrub: the theme's range with the skewed knob of the player */

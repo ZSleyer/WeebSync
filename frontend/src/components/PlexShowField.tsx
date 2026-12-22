@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Input, useCloseWatcher } from 'fluid-lycoris'
 import { api } from '../api'
 import { Hint } from './RenameOptions'
+import { useToast } from './toast'
 
 export interface PlexShowRef {
   ratingKey: string
@@ -50,6 +51,7 @@ export default function PlexShowField({
 }) {
   const { t } = useTranslation()
   const ids = useId()
+  const toast = useToast()
   const listId = `${ids}-list`
   // null = not searching: the field shows the bound show
   const [q, setQ] = useState<string | null>(null)
@@ -78,6 +80,8 @@ export default function PlexShowField({
     try {
       await api.put(`/api/watches/${watchId}/plex-show`, { ratingKey })
       reset()
+      // saved at once, whatever the form's Cancel does later
+      toast({ message: t('watch.plexShowSaved') })
       onDone()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('app.error'))
@@ -118,9 +122,9 @@ export default function PlexShowField({
   const showMeta = (c: PlexShowRef) => [c.year || null, c.library].filter(Boolean).join(' · ')
   return (
     <div className="space-y-1">
-      <div className="flex w-fit items-center text-xs text-t-muted">
+      <div className="t-help-cap w-fit text-xs text-t-muted">
         <label htmlFor={`${ids}-input`}>{t('watch.plexShow')}</label>
-        <Hint text={t('watch.plexShowScope')} />
+        <Hint text={t('watch.plexShowScope')} about={t('watch.plexShow')} />
       </div>
       <div className="flex items-stretch gap-2">
         <div className="relative min-w-0 flex-1">

@@ -55,6 +55,30 @@ describe('Rematch provider picker', () => {
     await waitFor(() => expect(searched()).toContain('/api/tvdb/search?kind=movie&q=Example%20Show'))
   })
 
+  it('says so when the search finds nothing', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => (url.includes('/search') ? [] : {}))
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <RematchForm serverId={3} item={item()} onClose={vi.fn()} onPicked={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('watch.searchNone')).toBeInTheDocument()
+  })
+
+  it('names the searched query in the empty message, not the text typed since', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => (url.includes('/search') ? [] : {}))
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <RematchForm serverId={3} item={item()} onClose={vi.fn()} onPicked={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('watch.searchNone')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Other' } })
+    expect(screen.getByRole('status')).toHaveTextContent('watch.searchNone')
+  })
+
   it('switches the provider, searches its endpoint and files the pick under its source', async () => {
     const { searched, put } = setup(item())
     await waitFor(() => expect(searched()).toContain('/api/anilist/search?q=Example%20Show'))

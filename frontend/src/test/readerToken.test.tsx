@@ -23,7 +23,6 @@ afterEach(() => {
 
 describe('stale read-open token', () => {
   it('asks for the token again when a page fails to load, once', async () => {
-    localStorage.setItem('viewer.hinted', '1')
     const bases = ['/api/read/b/old/', '/api/read/b/new/']
     const get = vi.spyOn(api, 'get').mockImplementation((url: string) => {
       if (url.startsWith('/api/read/open'))

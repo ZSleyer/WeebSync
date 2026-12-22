@@ -60,11 +60,14 @@ export default function ScrollMemory() {
       if (main) main.scrollTop = y
       if (!phone) window.scrollTo(0, y)
     }
-    let last = 0
+    const saved = navType === 'POP' ? Number(safeGet('session', KEY + key) ?? 0) : 0
+    // A replaced URL (a filter, a search) gives the same screen a new entry
+    // and fires no scroll event, so the place it stands at is the start value.
+    // A new page starts at the top and a restore is still on its way.
+    let last = saved || (newPath ? 0 : read())
     const onScroll = () => (last = read())
     main?.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('scroll', onScroll, { passive: true })
-    const saved = navType === 'POP' ? Number(safeGet('session', KEY + key) ?? 0) : 0
     let pending: ReturnType<typeof setTimeout> | undefined
     if (saved > 0) {
       requestAnimationFrame(() => {

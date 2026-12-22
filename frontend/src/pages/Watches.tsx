@@ -12,11 +12,11 @@ import {
   Languages,
   LayoutGrid,
   List,
+  ListTodo,
   Pencil,
   Search,
   SlidersHorizontal,
   Trash2,
-  TriangleAlert,
   X,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -110,7 +110,7 @@ interface RowAction {
 // row), filtered by what it is doing, and the calendar of what airs when on
 // the same data. The list polls, so check results appear live.
 export default function Watches() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const {
     data: watches = [],
     isLoading,
@@ -157,7 +157,7 @@ export default function Watches() {
     'week',
     'cal',
   )
-  const [calCat, setCalCat] = useState<'all' | CalCategory>('all')
+  const [calPick, setCalCat] = useState<'all' | CalCategory>('all')
   const [kindPick, setKind] = usePersistedView('weebsync.watches.kind', SHELVES, 'anime', 'kind')
   // the order, and with it the sections the tiles fall under; remembered,
   // with its direction (a second pick of the same sort turns it around)
@@ -282,16 +282,6 @@ export default function Watches() {
           },
         ]
       : []),
-    ...((w.missing?.length ?? 0) > 0 && w.media
-      ? [
-          {
-            key: 'gaps',
-            icon: <TriangleAlert aria-hidden size="1em" />,
-            label: t('watch.gapsAction'),
-            onClick: () => openSeries(targetOf(w)),
-          },
-        ]
-      : []),
     {
       key: 'delete',
       icon: <Trash2 aria-hidden size="1em" />,
@@ -330,6 +320,8 @@ export default function Watches() {
   // ── the calendar ──
   const calEvents = upcomingAirings(watches, now)
   const calCats = CAL_CATEGORIES.filter((c) => calEvents.some((e) => e.watch.category === c))
+  // a pick whose last airing has passed is gone from the chips: fall back to all, or the empty list has no way out
+  const calCat = calCats.includes(calPick as CalCategory) ? calPick : 'all'
   const calShown = calCat === 'all' ? calEvents : calEvents.filter((e) => e.watch.category === calCat)
   const today = startOfDay(new Date(now))
   // The calendar counts in days from now: day 0 is today, and the band, the
@@ -442,10 +434,10 @@ export default function Watches() {
             {fileLine(e)}
           </span>
           <span className="w-ag-state" data-tone={past && e.have ? 'ok' : undefined}>
-            {past ? t('watch.cal.aired') : countdown(t, e.at, isToday(e.at), now)}
+            {past ? t('watch.cal.aired') : countdown(t, e.at, e.at * 1000 - now < 3_600_000, now)}
           </span>
         </button>
-        {note && <Hint text={note} />}
+        {note && <Hint text={note} about={watchName(w)} />}
       </Press>
     )
   }
@@ -572,7 +564,7 @@ export default function Watches() {
                 options={(
                   [
                     ['week', CalendarRange, 'watch.calWeek'],
-                    ['agenda', List, 'watch.calAgenda'],
+                    ['agenda', ListTodo, 'watch.calAgenda'],
                     ['poster', GalleryHorizontal, 'watch.calPoster'],
                   ] as const
                 ).map(([v, Icon, k]) => ({ value: v, 'aria-label': t(k), label: icon(Icon) }))}
@@ -616,10 +608,7 @@ export default function Watches() {
                           setSortOpen(false)
                         }}
                       >
-                        <span className="w-sort-opt">
-                          {t(o.k)}
-                          <small>{t(`watch.sortHint.${o.v}`)}</small>
-                        </span>
+                        {t(o.k)}
                       </MenuItem>
                     ))}
                   </Menu>
@@ -712,14 +701,18 @@ export default function Watches() {
                 today: d.getTime() === today.getTime(),
                 past: d.getTime() < today.getTime(),
                 label: t('watch.week.dayLabel', {
-                  date: d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }),
+                  date: d.toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' }),
                   count: byDay.get(dayKey(d))?.length ?? 0,
                 }),
               }))}
               selected={selectedDay}
               onSelect={(k) => setDayIdx(dayIdxOf(new Date(k + 'T00:00')))}
               step={dayIdx}
-              label={calDayHeading(t, selectedDate, today)}
+              label={selectedDate.toLocaleDateString(i18n.language, {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'long',
+              })}
               onPrev={dayIdx > -PAST_DAYS ? () => setDayIdx(Math.max(-PAST_DAYS, dayIdx - 7)) : undefined}
               onNext={() => setDayIdx(dayIdx + 7)}
               onToday={dayIdx !== 0 ? () => setDayIdx(0) : undefined}
@@ -820,7 +813,20 @@ export default function Watches() {
               </section>
             ))}
           </div>
-          {shown.length === 0 && <p className="t-empty">{t('watch.searchEmpty')}</p>}
+          {shown.length === 0 && (
+            <p className="t-empty">
+              {needle ? (
+                t('watch.searchEmpty')
+              ) : (
+                <>
+                  {t('watch.filterEmpty')}{' '}
+                  {filter !== 'all' && !manga && (
+                    <TextLink onClick={() => reorder(() => setRawFilter('all'))}>{t('watch.filter.all')}</TextLink>
+                  )}
+                </>
+              )}
+            </p>
+          )}
         </>
       )}
 
@@ -1025,7 +1031,7 @@ function PosterCalendar({ events, now, onOpen }: { events: Airing[]; now: number
                   <>
                     {' · '}
                     <span className="font-mono text-xs whitespace-nowrap text-t-primary">
-                      {countdown(t, e.at, isToday(e.at), now)}
+                      {countdown(t, e.at, e.at * 1000 - now < 3_600_000, now)}
                     </span>
                   </>
                 )}

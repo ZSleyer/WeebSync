@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Slot } from 'fluid-lycoris'
 import { RefreshCw } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Download } from '../api'
 import type { useWatchActions } from './watchActions'
@@ -22,17 +22,15 @@ type Phase = { k: 'idle' } | { k: 'checking' } | { k: 'none' } | { k: 'follow'; 
 export function CheckButton({
   watchId,
   act,
-  variant,
   label: idleLabel,
 }: {
   watchId: number
   act: ReturnType<typeof useWatchActions>
-  /** the series page's full-width teal "load the missing episodes" button */
-  variant?: 'sync'
   /** what the button says at rest, instead of "Check now" */
   label?: string
 }) {
   const { t } = useTranslation()
+  const qc = useQueryClient()
   const [phase, setPhase] = useState<Phase>({ k: 'idle' })
   const {
     data: downloads = [],
@@ -55,9 +53,13 @@ export function CheckButton({
   const frac = all ? 1 : size > 0 ? got / size : 0
   useEffect(() => {
     if (!ended) return
+    // the files arrived: what the episode list and the tiles say about them is stale now
+    qc.invalidateQueries({ queryKey: ['watch-episodes', watchId] })
+    qc.invalidateQueries({ queryKey: ['episode-files'] })
+    qc.invalidateQueries({ queryKey: ['watches'] })
     const id = setTimeout(() => setPhase({ k: 'idle' }), bad ? SETTLE_MS * 2 : SETTLE_MS)
     return () => clearTimeout(id)
-  }, [ended, bad])
+  }, [ended, bad, qc, watchId])
 
   // rows the user removed while following: once the list is fresh and none of
   // ours is left, there is nothing to follow - the button is a button again
@@ -108,33 +110,12 @@ export function CheckButton({
   const step = busy ? 1 : phase.k === 'idle' ? 0 : phase.k === 'none' ? 2 : 3 + finished + (ended ? 1 : 0)
   // a button's children are presentational, so a live region inside it is not
   // announced: the progress is spoken from a region beside it (nothing at rest)
-  const spoken = phase.k === 'idle' && !busy ? '' : all && variant === 'sync' ? t('series.sync.allHere') : label
+  const spoken = phase.k === 'idle' && !busy ? '' : label
   const live = (
     <span role="status" className="sr-only">
       {spoken}
     </span>
   )
-  if (variant === 'sync') {
-    const state = all ? 'done' : bad ? 'error' : busy || phase.k === 'follow' ? 'run' : 'idle'
-    return (
-      <>
-        <button
-          type="button"
-          className="ws-syncbtn"
-          data-state={state}
-          onClick={run}
-          aria-busy={state === 'run'}
-          style={{ '--p': frac } as CSSProperties}
-        >
-          <span aria-hidden className="ws-syncbtn-fill" />
-          <span>
-            <Slot step={step}>{all ? t('series.sync.allHere') : label}</Slot>
-          </span>
-        </button>
-        {live}
-      </>
-    )
-  }
   return (
     <>
       <Button

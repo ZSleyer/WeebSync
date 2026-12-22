@@ -19,7 +19,6 @@ afterEach(() => {
 
 describe('second eviction in an EPUB', () => {
   it('recovers again after the first recovery worked', async () => {
-    localStorage.setItem('viewer.hinted', '1')
     const container = `<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`
     const opf = `<package><metadata/><manifest><item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`
     vi.stubGlobal(
@@ -58,7 +57,6 @@ describe('second eviction in an EPUB', () => {
 
 describe('stale read-open token in an EPUB', () => {
   it('asks for the token again when the chapter is gone', async () => {
-    localStorage.setItem('viewer.hinted', '1')
     const container = `<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`
     const opf = `<package><metadata/><manifest><item id="a" href="a.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>`
     vi.stubGlobal(
@@ -94,7 +92,6 @@ describe('stale read-open token in an EPUB', () => {
 
 describe('contents of an EPUB', () => {
   it('loads the chapter afresh, at its start, when the current one is tapped', async () => {
-    localStorage.setItem('viewer.hinted', '1')
     const container = `<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`
     const opf = `<package><metadata/><manifest><item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`
     vi.stubGlobal(

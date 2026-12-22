@@ -25,7 +25,7 @@ function setup() {
   )
   const link = document.body.appendChild(document.createElement('button'))
   const field = document.body.appendChild(document.createElement('textarea'))
-  return { link, field, hook: renderHook(() => useThreadWrites(9), { wrapper }) }
+  return { link, field, hook: renderHook(() => useThreadWrites(9, async () => {}), { wrapper }) }
 }
 
 describe('reply composer focus', () => {

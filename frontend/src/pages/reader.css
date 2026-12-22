@@ -146,38 +146,12 @@
   .ws-rd-tool:hover { background: color-mix(in oklab, var(--rd-fg) 14%, transparent); }
   .ws-rd-tool[aria-pressed='true']:hover { background: color-mix(in oklab, var(--accent) 40%, transparent); }
 }
+/* a pressed one stays: narrowing the window must not trap the book in spreads */
 @media (width < 64rem) {
-  .ws-rd-desk { display: none; }
+  .ws-rd-desk:not([aria-pressed='true']) { display: none; }
 }
 
-/* the first-open hint and the end of a volume */
-.ws-rd-hint {
-  position: absolute;
-  z-index: 3;
-  left: 12px;
-  right: 12px;
-  top: 45%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgb(11 11 13 / 0.85);
-  color: #e6ebf0;
-  font-size: 0.8125rem;
-  text-align: center;
-  pointer-events: none;
-}
-.ws-rd-hint svg { flex: none; width: 20px; height: 20px; color: var(--accent); }
-@media (width >= 64rem) {
-  .ws-rd-hint { left: 50%; right: auto; width: min(32rem, calc(100% - 48px)); translate: -50% 0; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='off']) .ws-rd-hint { animation: ws-rd-hint 3.2s var(--ease-out) both; }
-}
-@keyframes ws-rd-hint { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
-
+/* the end of a volume */
 .ws-rd-end {
   position: absolute;
   z-index: 3;

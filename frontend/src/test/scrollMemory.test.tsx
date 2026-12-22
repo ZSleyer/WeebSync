@@ -1,5 +1,5 @@
-import { render, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { act, render, waitFor } from '@testing-library/react'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ScrollMemory from '../components/ScrollMemory'
 
@@ -17,7 +17,11 @@ const shell = (initial: string) =>
     </MemoryRouter>,
   )
 
-beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false })))
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  // an unmounting screen writes its place back: none of that may reach the next test
+  sessionStorage.clear()
+})
 afterEach(() => {
   vi.unstubAllGlobals()
   sessionStorage.clear()
@@ -47,6 +51,35 @@ describe('ScrollMemory on a phone', () => {
     await waitFor(() => expect(main.scrollTop).toBe(300))
     expect(into).not.toHaveBeenCalled()
     expect(scrollTo).not.toHaveBeenCalled()
+  })
+})
+
+describe('ScrollMemory across a replaced URL', () => {
+  it('keeps the place of a list whose filter was typed, for the way back', () => {
+    let go!: ReturnType<typeof useNavigate>
+    let at = ''
+    function Probe() {
+      go = useNavigate()
+      at = useLocation().key
+      return null
+    }
+    const { container } = render(
+      <MemoryRouter initialEntries={['/files']}>
+        <div className="app-shell">
+          <main />
+        </div>
+        <Probe />
+        <ScrollMemory />
+      </MemoryRouter>,
+    )
+    const main = container.querySelector('main')!
+    main.scrollTop = 300
+    main.dispatchEvent(new Event('scroll'))
+    // the filter goes into the query with replace: a new entry, no scroll event
+    act(() => void go('/files?q=a', { replace: true }))
+    const replaced = at
+    act(() => void go('/title/1'))
+    expect(sessionStorage.getItem(`weebsync.scroll.${replaced}`)).toBe('300')
   })
 })
 

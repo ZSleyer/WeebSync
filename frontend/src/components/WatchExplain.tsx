@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Skeleton } from 'fluid-lycoris'
+import { Help, Skeleton } from 'fluid-lycoris'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, fmtEps, netErrorText, providerName, type Watch, type WatchExplain as Explain } from '../api'
-import { behindLabel, dubOverdueLabel, dubProgressLabel, dubWaitingLabel, langWaitingLabel } from '../attention'
+import { behindLabel, dubOverdueLabel, dubWaitingLabel, langWaitingLabel } from '../attention'
 import { dayWord } from './MediaDetail'
 import { NameTrace } from './NameTrace'
 
@@ -39,7 +39,6 @@ export function stateNotes(t: T, w: Watch): { key: string; text: string; tone?: 
   if (w.dubOverdue) out.push({ key: 'dub', text: dubOverdueLabel(t, w), tone: 'err' })
   else if (w.dubWaiting) out.push({ key: 'dub', text: dubWaitingLabel(t, w) })
   else if ((w.langWaiting ?? 0) > 0) out.push({ key: 'lang', text: langWaitingLabel(t, w) })
-  if (w.dubProgress) out.push({ key: 'dubp', text: dubProgressLabel(t, w) })
   if (w.plexStreamMiss)
     out.push({
       key: 'plex',
@@ -89,20 +88,32 @@ export function WatchExplain({ watch: w, now }: { watch: Watch; now: number }) {
   const soon = (unix: number) =>
     unix * 1000 <= q.dataUpdatedAt ? t('explain.wait.now') : `${dayWord(t, unix * 1000, now)}, ${hm(unix * 1000)}`
   const wait = data?.wait
+  // the part that is news (when the next check is) stays on the page; why
+  // WeebSync waits is the explanation, behind the question mark
   const rule = !wait
     ? ''
     : wait.reason === 'until_slot'
-      ? t('explain.wait.until_slot', { ep: wait.episode, when: soon(wait.slot ?? wait.at) })
+      ? ''
       : wait.reason === 'finished_idle'
         ? // every episode is there, but a trailing dub is not done: its re-releases come with the re-check
           t(w.dubProgress ? 'explain.wait.finished_dub' : 'explain.wait.finished_idle', {
             when: soon(wait.stale || wait.at),
           })
         : wait.reason === 'lang_backlog'
-          ? t('explain.wait.lang_backlog', { count: wait.filtered, min: wait.intervalMin, when: soon(wait.at) })
+          ? t('explain.wait.lang_backlog', { count: wait.filtered, when: soon(wait.at) })
           : wait.reason === 'retry_backoff'
             ? t('explain.wait.retry_backoff', { attempts: wait.attempts, when: soon(wait.at) })
             : t('explain.wait.interval', { min: wait.intervalMin, when: soon(wait.at) })
+  const why = !wait
+    ? ''
+    : wait.reason === 'until_slot'
+      ? t('explain.wait.until_slot_why')
+      : wait.reason === 'finished_idle'
+        ? t(w.dubProgress ? 'explain.wait.finished_dub_why' : 'explain.wait.finished_idle_why')
+        : wait.reason === 'lang_backlog'
+          ? t('explain.wait.lang_backlog_why', { min: wait.intervalMin })
+          : ''
+  const help = why && <Help about={t('series.sync.label')}>{why}</Help>
   const last = data?.last
   // the episode the last file is, from its name on disk
   const se = last ? /S(\d+)E(\d+)/i.exec(base(last.local)) : null
@@ -111,8 +122,20 @@ export function WatchExplain({ watch: w, now }: { watch: Watch; now: number }) {
     ep !== undefined ? (w.airings ?? []).find((a) => a.episode === ep && !a.dub && a.at * 1000 <= now) : undefined
   return (
     <section className="ws-d-sync" aria-label={t('series.sync.label')}>
-      <p className="ws-ex-line">{stateLine(t, w, now)}</p>
-      {q.isPending ? <Skeleton /> : rule && <p className="ws-ex-sub">{rule}</p>}
+      <p className="ws-ex-line">
+        {stateLine(t, w, now)}
+        {!rule && help}
+      </p>
+      {q.isPending ? (
+        <Skeleton />
+      ) : (
+        rule && (
+          <p className="ws-ex-sub">
+            {rule}
+            {help}
+          </p>
+        )
+      )}
       {notes.length > 0 && (
         <ul className="ws-ex-notes">
           {notes.map((n) => (

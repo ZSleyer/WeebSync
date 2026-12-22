@@ -62,7 +62,8 @@ export default function SourceLine({
     {
       name: primary.label,
       href: primary.href,
-      role: t(primary.label === 'AniList' ? 'series.src.roleAnilist' : 'series.src.role'),
+      // what the page takes from it is the whole page: no line to say so
+      role: '',
     },
   ]
   const mapper = mappedBy === 'tvdb' ? 'TVDB' : mappedBy === 'tmdb' ? 'TMDB' : ''
@@ -78,7 +79,7 @@ export default function SourceLine({
           const body = (
             <>
               <ProviderMark name={r.name} />
-              <span className="ws-d-quiet">{r.role}</span>
+              {r.role && <span className="ws-d-quiet">{r.role}</span>}
             </>
           )
           return (

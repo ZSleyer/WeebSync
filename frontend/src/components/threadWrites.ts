@@ -41,11 +41,17 @@ export function withLike(d: ThreadData, to: LikeTarget, next: (cur: LikeState) =
   }
 }
 
-/** The thread data with `c` added where `to` says: a new top-level comment last, a reply last under its top. */
+/**
+ * The thread data with `c` added where `to` says: a new top-level comment last, a reply last under its top.
+ * While more pages wait, the end of the thread is not loaded: a top-level
+ * comment added to the last loaded page would jump once they arrive, so it
+ * is left to the refetch.
+ */
 export function withReply(d: ThreadData, to: ReplyTarget, c: Comment): ThreadData {
   if (to.top === 0) {
     const pages = d.pages.slice()
     const last = pages[pages.length - 1]
+    if (last.hasNextPage) return d
     pages[pages.length - 1] = { ...last, comments: [...last.comments, c] }
     return { ...d, pages }
   }
@@ -70,7 +76,11 @@ export function withoutComment(d: ThreadData, id: number): ThreadData {
   return { ...d, pages: d.pages.map((p) => ({ ...p, comments: p.comments.filter((c) => c.id !== id).map(one) })) }
 }
 
-export function useThreadWrites(threadId: number) {
+/**
+ * `loadRest` fetches the pages still waiting: a new top-level comment goes to
+ * the end of the thread, which is only on screen once they are loaded.
+ */
+export function useThreadWrites(threadId: number, loadRest: () => Promise<unknown>) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const toast = useToast()
@@ -78,7 +88,13 @@ export function useThreadWrites(threadId: number) {
   const { data: me } = useAnilistMe()
   const key = ['anilist-thread', threadId]
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null)
-  const [draft, setDraft] = useState('')
+  // one draft per reply target, kept while the reader is open: closing the
+  // field or opening another does not throw away what was typed
+  const [drafts, setDrafts] = useState<Record<number, string>>({})
+  const draft = replyTo ? (drafts[replyTo.parent] ?? '') : ''
+  const setDraft = (v: string) => {
+    if (replyTo) setDrafts((d) => ({ ...d, [replyTo.parent]: v }))
+  }
   // the "Reply" link that opened the composer: the focus goes back to it
   const opener = useRef<HTMLElement | null>(null)
   const close = () => {
@@ -142,7 +158,7 @@ export function useThreadWrites(threadId: number) {
       // opener, other composers opened meanwhile keep theirs
       const from = opener.current
       close()
-      setDraft('')
+      setDrafts(({ [v.parent]: _sent, ...rest }) => rest)
       return from
     },
     onError: (e, v, from) => {
@@ -151,11 +167,16 @@ export function useThreadWrites(threadId: number) {
       set((d) => withoutComment(d, v.tmp))
       // the words come back into the open composer, nothing typed is lost
       setReplyTo({ parent: v.parent, top: v.top, name: v.name })
-      setDraft(v.text)
+      setDrafts((d) => ({ ...d, [v.parent]: v.text }))
       fail(e)
     },
     onSuccess: (r, v) => {
       set((d) => withId(d, v.tmp, r.id))
+      if (v.top === 0 && qc.getQueryData<ThreadData>(key)?.pages.at(-1)?.hasNextPage) {
+        toast({ message: t('thread.postedEnd') })
+        loadRest().catch(fail)
+        return
+      }
       toast({ message: t('thread.posted') })
     },
   })
@@ -170,7 +191,6 @@ export function useThreadWrites(threadId: number) {
       const from = document.activeElement
       if (from instanceof HTMLElement && from !== document.body) opener.current = from
       setReplyTo(to)
-      setDraft('')
     },
     cancel: close,
     draft,

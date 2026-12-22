@@ -355,7 +355,10 @@ export default function EpisodeList({
                       // number is just as much there
                       const e = f && !raw.have ? { ...raw, have: true } : raw
                       const loading = coming.get(`${e.season}-${e.episode}`)
-                      const no = seasons.length > 1 ? `S${pad(e.season)}E${pad(e.episode)}` : `F${e.episode}`
+                      const no =
+                        seasons.length > 1
+                          ? `S${pad(e.season)}E${pad(e.episode)}`
+                          : t('series.ep.short', { n: e.episode })
                       const title = e.title || t('series.ep.title', { n: e.episode })
                       const air = airings.find(
                         (a) => a.episode === (e.absolute ?? e.episode) || a.episode === e.episode,

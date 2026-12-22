@@ -23,14 +23,12 @@ afterEach(() => {
   localStorage.clear()
 })
 
-function open() {
+function open(file = 'a.jpg') {
   vi.spyOn(api, 'get').mockResolvedValue([pic('a.jpg'), pic('b.jpg'), pic('c.jpg')] as never)
-  // the first-open hint is shown once; not in these tests
-  localStorage.setItem('viewer.hinted', '1')
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[`/view?server=0&path=${encodeURIComponent('/pics/a.jpg')}`]}>
+      <MemoryRouter initialEntries={[`/view?server=0&path=${encodeURIComponent(`/pics/${file}`)}`]}>
         <AudioProvider>
           <Viewer />
         </AudioProvider>
@@ -56,6 +54,12 @@ const tap = (el: HTMLElement, share: number) => {
 }
 
 describe('reader', () => {
+  it('leaves a way back on a file it cannot show', () => {
+    open('notes.xyz')
+    expect(screen.getByText('viewer.unsupported')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'nav.back' })).toBeInTheDocument()
+  })
+
   it('covers the app, turns at the edges, shows the bars from the middle and ends after the last page', async () => {
     const { unmount } = open()
     expect(document.documentElement.classList.contains('reading')).toBe(true)
@@ -77,7 +81,7 @@ describe('reader', () => {
     fireEvent.keyDown(stage, { key: 'End' })
     fireEvent.keyDown(stage, { key: 'ArrowRight' })
     expect(await screen.findByText('reader.endReached')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'reader.overview' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'common.close' })).toBeInTheDocument()
 
     unmount()
     expect(document.documentElement.classList.contains('reading')).toBe(false)

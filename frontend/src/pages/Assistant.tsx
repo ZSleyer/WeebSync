@@ -18,7 +18,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Button, Dialog, IconButton, Menu, MenuItem, Rows, useMediaQuery, useMenu } from 'fluid-lycoris'
+import { Button, Dialog, Help, IconButton, Menu, MenuItem, Rows, useMediaQuery, useMenu } from 'fluid-lycoris'
 import {
   api,
   mediaTitle,
@@ -39,7 +39,7 @@ import { CoverImg } from '../components/SmartImg'
 import { Hint } from '../components/RenameOptions'
 import { coverSet } from '../images'
 import { discoverPath } from '../discoverRoutes'
-import { EmptyNote } from './DiscoverParts'
+import { EmptyNote, useUpgradeLoad } from './DiscoverParts'
 import { usePersistedQuery } from '../hooks'
 import { useSeriesModal } from '../components/SeriesModal'
 import Markdown from '../components/Markdown'
@@ -244,6 +244,7 @@ export default function Assistant() {
     openSeries({ source: suggestionSource(u), id: u.media!.id, media: u.media, title: u.title })
   const [upSync, setUpSync] = useState<SyncRequest | null>(null)
   const { data: defaults } = useWatchDefaults()
+  const loadUpgrade = useUpgradeLoad()
   const removeLater = useUndoableRemove()
   const [choice, setChoice] = useState<Record<string, UpgradeVariant>>({})
   const { data: dims } = usePersistedQuery<UpgradeDims>('upgrade-dims', () => api.get('/api/auth/upgrade-dims'))
@@ -401,6 +402,8 @@ export default function Assistant() {
       .filter((tr) => tr.content.trim() || tr.images?.length)
       .map((tr) => ({ role: tr.role, content: tr.content, images: tr.images?.length ? tr.images : undefined }))
     setInput('')
+    setNotice('')
+    dictation.dismissError()
     if (images.length) setAttachments([])
     setTurns((prev) => [
       ...prev,
@@ -611,7 +614,7 @@ export default function Assistant() {
         title={t('assistant.unconfigured')}
         sub={
           user?.isAdmin ? (
-            <Link to="/settings/integrations" className="t-link">
+            <Link to="/settings/integrations#ai" className="t-link">
               {t('assistant.unconfiguredAdmin')}
             </Link>
           ) : undefined
@@ -729,7 +732,6 @@ export default function Assistant() {
             <Menu kind="menu" anchor={addAnchor} placement="top-start" aria-label={t('assistant.add')}>
               <MenuItem
                 aria-disabled={vision === false}
-                title={vision === false ? t('assistant.attachNoVision') : undefined}
                 onClick={() => {
                   setAddOpen(false)
                   if (vision !== false) fileRef.current?.click()
@@ -737,7 +739,10 @@ export default function Assistant() {
               >
                 <span className="flex items-center gap-2">
                   <ImagePlus aria-hidden size="1em" className={vision === false ? 'opacity-50' : ''} />
-                  <span className={vision === false ? 'opacity-50' : ''}>{t('assistant.addPhoto')}</span>
+                  <span className="grid">
+                    <span className={vision === false ? 'opacity-50' : ''}>{t('assistant.addPhoto')}</span>
+                    {vision === false && <span className="text-xs text-t-muted">{t('assistant.attachNoVision')}</span>}
+                  </span>
                 </span>
               </MenuItem>
               <li role="separator" className="my-1 border-t border-border-subtle" />
@@ -745,7 +750,6 @@ export default function Assistant() {
                 selected={webTools.search || webTools.research}
                 aria-disabled={!webReady}
                 data-keep-open
-                title={webReady ? undefined : t('assistant.webSearchOff')}
                 trailing={
                   (webTools.search || webTools.research) && <Check aria-hidden size="1.2em" className="shrink-0" />
                 }
@@ -757,14 +761,16 @@ export default function Assistant() {
               >
                 <span className="flex items-center gap-2">
                   <Globe aria-hidden size="1em" className={webReady ? '' : 'opacity-50'} />
-                  <span className={webReady ? '' : 'opacity-50'}>{t('assistant.webSearch')}</span>
+                  <span className="grid">
+                    <span className={webReady ? '' : 'opacity-50'}>{t('assistant.webSearch')}</span>
+                    {!webReady && <span className="text-xs text-t-muted">{t('assistant.webSearchOff')}</span>}
+                  </span>
                 </span>
               </MenuItem>
               <MenuItem
                 selected={webTools.research}
                 aria-disabled={!webReady}
                 data-keep-open
-                title={webReady ? t('assistant.researchHint') : t('assistant.webSearchOff')}
                 trailing={webTools.research && <Check aria-hidden size="1.2em" className="shrink-0" />}
                 onClick={() => {
                   if (!webReady) return
@@ -773,7 +779,12 @@ export default function Assistant() {
               >
                 <span className="flex items-center gap-2">
                   <Telescope aria-hidden size="1em" className={webReady ? '' : 'opacity-50'} />
-                  <span className={webReady ? '' : 'opacity-50'}>{t('assistant.research')}</span>
+                  <span className="grid">
+                    <span className={webReady ? '' : 'opacity-50'}>{t('assistant.research')}</span>
+                    <span className="text-xs text-t-muted">
+                      {t(webReady ? 'assistant.researchHint' : 'assistant.webSearchOff')}
+                    </span>
+                  </span>
                 </span>
               </MenuItem>
             </Menu>
@@ -812,7 +823,10 @@ export default function Assistant() {
               rows={1}
               placeholder={streaming ? t('assistant.placeholderQueue') : t('assistant.placeholder')}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value)
+                if (dictation.error) dictation.dismissError()
+              }}
               onKeyDown={onKey}
               onPaste={(e) => {
                 const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
@@ -866,7 +880,7 @@ export default function Assistant() {
           modelInUse && (
             <>
               <span className="as-model">{modelChip(modelInUse)}</span>
-              {modelChip(modelInUse) !== modelInUse && <Hint text={modelInUse} />}
+              {modelChip(modelInUse) !== modelInUse && <Hint text={modelInUse} about={modelChip(modelInUse)} />}
             </>
           )
         )}
@@ -954,10 +968,12 @@ export default function Assistant() {
             // left aligned: the question, what the assistant knows, and three
             // whole questions to start with
             <div className="as-hello">
-              <h2>
-                <span className="t-wipe">{t('assistant.greeting')}</span>
-              </h2>
-              <p>{t('assistant.intro')}</p>
+              <div className="as-hello-head">
+                <h2>
+                  <span className="t-wipe">{t('assistant.greeting')}</span>
+                </h2>
+                <Help about={t('assistant.greeting')}>{t('assistant.intro')}</Help>
+              </div>
               <ul className="as-ex">
                 {EXAMPLES.map((k) => (
                   <li key={k}>
@@ -1106,6 +1122,7 @@ export default function Assistant() {
                             dims={dims}
                             chosen={choice[u.key] ?? u.to}
                             onChoose={(o) => setChoice((c) => ({ ...c, [u.key]: o }))}
+                            onLoad={(r, replaceOld) => loadUpgrade(r, u, replaceOld)}
                             onSync={(r) =>
                               setUpSync({
                                 ...r,
@@ -1185,7 +1202,7 @@ export default function Assistant() {
           serverId={upSync.serverId}
           initial={upSync.initial}
           info={upSync.info}
-          saveLabel={t('suggestions.syncOnce')}
+          saveLabel={t('discover.once')}
           onSave={async (f) => {
             const r = await api.post<SyncResult>('/api/downloads/sync', { serverId: upSync.serverId, ...f })
             const why = syncOutcome(r, t)
@@ -1202,7 +1219,7 @@ export default function Assistant() {
           serverId={current.serverId}
           initial={current.fields as unknown as WatchFields}
           info={current.info}
-          saveLabel={current.kind === 'watch' ? undefined : t('suggestions.syncOnce')}
+          saveLabel={current.kind === 'watch' ? undefined : t('discover.once')}
           onSave={async (f) => {
             if (current.kind === 'watch') {
               await api.post('/api/watches', { serverId: current.serverId, ...f })
@@ -1290,18 +1307,11 @@ function ProposalCard({ p, onOpen }: { p: AiProposal & { done?: boolean; error?:
     // a proposal the server has checked: where it comes from, where it goes
     // and how it is named; the button opens the usual dialog to confirm
     <div className="as-prop">
-      <h3>
-        {p.title} <span className="sg-season">· {t(`assistant.kind.${p.kind}`)}</span>
-      </h3>
-      {p.unverified ? (
+      <h3>{p.title}</h3>
+      {p.unverified && (
         <p className="as-unv">
           <TriangleAlert aria-hidden size="1em" />
           {t('assistant.unverified')}
-        </p>
-      ) : (
-        <p className="as-ok">
-          <Check aria-hidden size="1em" />
-          {t('assistant.verified')}
         </p>
       )}
       <dl className="fi-dl">

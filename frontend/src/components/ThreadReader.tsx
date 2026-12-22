@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   Dialog,
+  Help,
   IconButton,
   SectionHeading,
   SHEET_MQ,
@@ -68,7 +69,10 @@ export function ThreadReader({
   const label = threadLabel(short, title, t)
   // the sheet brings its own close (the grabber), the centred dialog needs one
   const sheet = useMediaQuery(SHEET_MQ)
-  const w = useThreadWrites(id)
+  const w = useThreadWrites(id, async () => {
+    let r = await q.fetchNextPage({ throwOnError: true })
+    while (r.hasNextPage) r = await q.fetchNextPage({ throwOnError: true })
+  })
   const acts = (target: LikeTarget, liked: boolean, likes: number, reply: ReplyTarget | null) => (
     <Acts w={w} target={target} liked={liked} likes={likes} reply={reply} />
   )
@@ -138,6 +142,7 @@ export function ThreadReader({
                   top: 0,
                   name: first.user.name,
                 })}
+                {composer(0)}
               </article>
               {!w.canWrite && (
                 <p className="ws-th-gate">
@@ -190,7 +195,6 @@ export function ThreadReader({
                   ))}
                 </ul>
               )}
-              {composer(0)}
               {q.isFetchNextPageError && (
                 <p className="ws-d-err" role="alert">
                   {t('thread.failed')}
@@ -344,10 +348,10 @@ function Composer({ w }: { w: Writes }) {
           }
         }}
       />
-      <p id={id + '-h'} className="ws-th-hint">
-        {t('thread.spoilerHint')}
-      </p>
       <div className="ws-th-compose-acts">
+        <Help className="mr-auto" id={id + '-h'} about={t('thread.spoiler')}>
+          {t('thread.spoilerHint')}
+        </Help>
         <Button type="button" size="sm" onClick={w.cancel}>
           {t('common.cancel')}
         </Button>

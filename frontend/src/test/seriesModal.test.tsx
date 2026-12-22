@@ -505,7 +505,8 @@ describe('SeriesModalProvider', () => {
     fireEvent.click(screen.getByText('öffnen'))
     const sync = await screen.findByRole('region', { name: 'series.sync.label' })
     expect(within(sync).getByText('series.sync.gaps')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'series.sync.load' })).toHaveClass('ws-syncbtn')
+    // one check control: the header's, which says what it will load
+    expect(screen.getAllByRole('button', { name: 'series.sync.load' })).toHaveLength(1)
   })
 
   it('has no episodes section without a watch or files and says so when the source is down', async () => {

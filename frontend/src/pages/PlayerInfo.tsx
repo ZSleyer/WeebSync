@@ -2,12 +2,11 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Play } from 'lucide-react'
-import { Button, Cover, SectionHeading } from 'fluid-lycoris'
+import { Button, Cover, Help, SectionHeading } from 'fluid-lycoris'
 import {
   api,
   fmtBytes,
   mediaDescription,
-  mediaTitle,
   type Entry,
   type Media,
   type Watch,
@@ -53,7 +52,7 @@ export interface PlayInfo {
 }
 
 // ffmpeg's codec names, as people know the formats
-export const CODEC_NAMES: Record<string, string> = {
+const CODEC_NAMES: Record<string, string> = {
   hdmv_pgs_subtitle: 'PGS',
   dvd_subtitle: 'VobSub',
   dvb_subtitle: 'DVB',
@@ -273,12 +272,12 @@ export default function PlayerInfo({
     [t('player.subtitles'), sub ? trackLabel(sub, 0) : t('player.subOff')],
     [
       t('player.mode'),
-      [
-        t(`player.modeText_${mode}`),
-        burned && `${t('player.burned').charAt(0).toUpperCase()}${t('player.burned').slice(1)}.`,
-      ]
-        .filter(Boolean)
-        .join(' '),
+      <>
+        {[t(`player.mode_${mode}`), burned && t('player.burned')].filter(Boolean).join(' · ')}
+        <Help className="ml-1" about={t('player.mode')}>
+          {t(`player.modeText_${mode}`)}
+        </Help>
+      </>,
     ],
     [
       t('player.source'),
@@ -319,7 +318,8 @@ export default function PlayerInfo({
           />
         )}
         <div className="min-w-0">
-          {media && <p className="t-pi-quiet">{mediaTitle(media)}</p>}
+          {/* the picture's top band already names the series: the panel adds
+              only what the band does not say */}
           <h2 className="t-pi-title">
             {cur?.title ?? (cur ? episodeCode(cur) : bareTitle(name))}
             {cur?.title && <span> {episodeCode(cur)}</span>}
@@ -345,8 +345,9 @@ export default function PlayerInfo({
       </div>
       {description && <p className="t-pi-desc">{description}</p>}
       <div className="t-pi-cols">
-        <section>
-          <SectionHeading level={3} tone="accent-2" title={t('player.thisFile')} />
+        {/* the facts are for the curious: the picture's bands carry the state */}
+        <details className="t-pi-det">
+          <summary>{t('player.thisFile')}</summary>
           <dl className="t-pi-dl">
             {facts.map(([k, val], i) => (
               <div key={i} className="contents">
@@ -355,7 +356,7 @@ export default function PlayerInfo({
               </div>
             ))}
           </dl>
-        </section>
+        </details>
         {rows.length > 1 && (
           <nav aria-label={t('player.episodes')} className="min-w-0">
             <SectionHeading level={3} tone="accent-2" title={t('player.episodes')} />

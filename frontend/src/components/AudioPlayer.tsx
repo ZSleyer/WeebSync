@@ -327,6 +327,9 @@ export function MiniPlayer({ variant }: { variant: 'rail' | 'pill' }) {
           <SkipForward aria-hidden />
         </IconButton>
       )}
+      <IconButton aria-label={t('viewer.stop')} title={t('viewer.stop')} onClick={a.stop}>
+        <Square aria-hidden size="1em" />
+      </IconButton>
       <span aria-hidden className="ws-mini-prog" style={{ '--p': share } as CSSProperties} />
     </div>
   )
@@ -392,7 +395,15 @@ export function AudioPanel({ heading }: { heading?: boolean }) {
         </span>
       )}
       <div className="ws-au-meta">
-        <Title>{trackTitle(a.track)}</Title>
+        <div className="flex items-start gap-2">
+          <Title className="min-w-0 flex-1">{trackTitle(a.track)}</Title>
+          {/* the sheet has its own stop in its header; the page of the track has none else */}
+          {heading && (
+            <IconButton aria-label={t('viewer.stop')} title={t('viewer.stop')} onClick={a.stop}>
+              <Square aria-hidden size="1em" />
+            </IconButton>
+          )}
+        </div>
         {q.album && <p>{q.album}</p>}
       </div>
       <input

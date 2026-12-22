@@ -50,4 +50,10 @@ describe('thread cache updates', () => {
     expect(sub.pages[0].comments[0].replies.map((x) => x.id)).toEqual([2, -2])
     expect(withId(sub, -2, 55).pages[0].comments[0].replies.map((x) => x.id)).toEqual([2, 55])
   })
+
+  it('leaves a top-level reply to the refetch while more pages wait', () => {
+    const d = data()
+    d.pages[1] = { ...d.pages[1], hasNextPage: true }
+    expect(withReply(d, { parent: 0, top: 0, name: 'op' }, c(-1))).toBe(d)
+  })
 })

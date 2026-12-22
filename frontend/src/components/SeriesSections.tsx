@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ChevronRight } from 'lucide-react'
 import { Badge, Button, Rows, SectionHeading } from 'fluid-lycoris'
@@ -9,6 +9,7 @@ import {
   providerName,
   watchTitle,
   type CatalogExplain,
+  type Entry,
   type Media,
   type MediaExtras,
   type Review,
@@ -18,6 +19,7 @@ import { coverSet, personSet } from '../images'
 import ActionMenu from './ActionMenu'
 import type { SheetAction } from './ActionSheet'
 import { CatalogWhy } from './CatalogWhy'
+import { RematchDialog } from './Rematch'
 import Loading from './Loading'
 import { CoverImg, SmartImg } from './SmartImg'
 import { ThreadReader, threadLabel } from './ThreadReader'
@@ -51,11 +53,7 @@ export function Cast({
   const { t } = useTranslation()
   return (
     <>
-      <SectionHeading
-        id={headingId}
-        title={t('series.tab.cast')}
-        action={<span className="ws-d-count">{t('series.castNote')}</span>}
-      />
+      <SectionHeading id={headingId} title={t('series.tab.cast')} />
       <Unavailable when={failed} source={source} />
       {!extras && !failed && <Loading />}
       {extras && extras.characters.length === 0 && <p className="ws-d-quiet">{t('series.noCast')}</p>}
@@ -243,7 +241,7 @@ export function Community({
       {source === 'anilist' && (
         <>
           <h3 className="ws-d-h3">{t('series.threads')}</h3>
-          <Unavailable when={failed && !threads} source={source} />
+          <Unavailable when={failed && !threads && !reviewsFailed} source={source} />
           {!threads && !failed && <Loading />}
           {threads && threads.length === 0 && <p className="ws-d-quiet">{t('series.noThreads')}</p>}
           {!!threads?.length && (
@@ -310,6 +308,8 @@ export function Community({
 export function MatchSection({ watch: w }: { watch: Watch }) {
   const { t } = useTranslation()
   const [why, setWhy] = useState(false)
+  const [matching, setMatching] = useState(false)
+  const qc = useQueryClient()
   const q = useQuery({
     queryKey: ['catalog-explain', w.serverId, w.remotePath],
     queryFn: () =>
@@ -332,7 +332,36 @@ export function MatchSection({ watch: w }: { watch: Watch }) {
       <button type="button" className="ws-link-row" aria-haspopup="dialog" onClick={() => setWhy(true)}>
         {t(q.data?.chosen?.manual ? 'explain.whyMatchManual' : 'explain.whyMatch')}
       </button>
-      {why && <CatalogWhy serverId={w.serverId} folder={w.remotePath} onClose={() => setWhy(false)} />}
+      <button type="button" className="ws-link-row" aria-haspopup="dialog" onClick={() => setMatching(true)}>
+        {t('remote.changeMatch')}
+      </button>
+      {why && (
+        <CatalogWhy
+          serverId={w.serverId}
+          folder={w.remotePath}
+          onClose={() => setWhy(false)}
+          onRematch={() => {
+            setWhy(false)
+            setMatching(true)
+          }}
+        />
+      )}
+      {matching && (
+        <RematchDialog
+          serverId={w.serverId}
+          item={{
+            entry: { name: w.remotePath.replace(/\/+$/, '').split('/').pop() ?? '', path: w.remotePath } as Entry,
+            source: q.data?.chosen?.source ?? w.mediaSource,
+          }}
+          onClose={() => setMatching(false)}
+          onPicked={() => {
+            setMatching(false)
+            void qc.invalidateQueries({ queryKey: ['watches'] })
+            void qc.invalidateQueries({ queryKey: ['catalog-explain', w.serverId, w.remotePath] })
+            void qc.invalidateQueries({ queryKey: ['watch-defaults', w.serverId, w.remotePath] })
+          }}
+        />
+      )}
     </section>
   )
 }

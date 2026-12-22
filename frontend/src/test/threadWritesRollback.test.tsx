@@ -44,14 +44,14 @@ const seed = (): ThreadData => ({
 
 afterEach(() => vi.restoreAllMocks())
 
-function setup() {
+function setup(loadRest: () => Promise<unknown> = async () => {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['anilist-me'], { connected: true, allow: { social: true }, name: 'me' })
   qc.setQueryData(['anilist-thread', 9], seed())
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   )
-  const hook = renderHook(() => useThreadWrites(9), { wrapper })
+  const hook = renderHook(() => useThreadWrites(9, loadRest), { wrapper })
   const ids = () => qc.getQueryData<ThreadData>(['anilist-thread', 9])!.pages[0].comments.map((c) => c.id)
   return { qc, hook, ids }
 }
@@ -79,6 +79,19 @@ describe('thread write rollback', () => {
     await waitFor(() => expect(ids()).toHaveLength(2))
     // the first comment and B are still there, A is gone
     expect(ids()[0]).toBe(1)
+  })
+
+  it('a top-level comment with pages still waiting loads them to show it', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({ id: 50 } as never)
+    const loadRest = vi.fn(async () => {})
+    const { qc, hook } = setup(loadRest)
+    const d = qc.getQueryData<ThreadData>(['anilist-thread', 9])!
+    d.pages[0].hasNextPage = true
+    qc.setQueryData(['anilist-thread', 9], d)
+    act(() => hook.result.current.open({ parent: 0, top: 0, name: 'op' }))
+    act(() => hook.result.current.setDraft('late'))
+    act(() => hook.result.current.send())
+    await waitFor(() => expect(loadRest).toHaveBeenCalledTimes(1))
   })
 
   it('a failed like leaves a like given meanwhile on another comment alone', async () => {

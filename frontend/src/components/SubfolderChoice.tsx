@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Field, Segmented, Select } from 'fluid-lycoris'
+import { Field, Help, Segmented, Select } from 'fluid-lycoris'
 import type { SubfolderMode } from '../api'
 import { titleFolder } from './useTargetFolder'
 
@@ -63,9 +63,9 @@ export default function SubfolderChoice({
               {titleFolder(sample, separator)}
               {seasonFolder ? `/${titleFolder(seasonFolder, separator)}` : ''}
             </span>
+            <Help about={t('watch.subfolderTitle')}>{t('watch.subfolderTitleHint')}</Help>
           </p>
           {title === '' && <p className="text-ctl-sm text-t-muted">{t('watch.subfolderTitleUnknown')}</p>}
-          <p className="text-ctl-sm text-t-muted">{t('watch.subfolderTitleHint')}</p>
         </div>
       )}
     </div>

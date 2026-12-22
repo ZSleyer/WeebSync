@@ -125,7 +125,7 @@ export default function MediaDetail({
       [
         t('series.fact.period'),
         start
-          ? end
+          ? end && end !== start
             ? t('series.period.range', { a: start, b: end })
             : m.status === 'RELEASING'
               ? t('series.period.running', { a: start })
@@ -183,7 +183,7 @@ export default function MediaDetail({
           <ul className="ws-d-sched">
             {next.map((a) => (
               <li key={`${a.episode}-${a.at}`}>
-                <span className="ws-mono">F{a.episode}</span>
+                <span className="ws-mono">{t('series.ep.short', { n: a.episode })}</span>
                 <time dateTime={new Date(a.at * 1000).toISOString()}>
                   {dayWord(t, a.at * 1000, now)},{' '}
                   {new Date(a.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -194,48 +194,45 @@ export default function MediaDetail({
           </ul>
         </>
       )}
-      <h3 className="ws-d-h3">{t('series.watchMore')}</h3>
-      <ul className="ws-d-links">
-        {m.trailer?.site === 'dailymotion' && (
-          <li>
-            <a href={`https://www.dailymotion.com/video/${m.trailer.id}`} target="_blank" rel="noreferrer">
-              <Play aria-hidden size="1rem" />
-              <span>{t('series.link.trailer')}</span>
-              <span className="ws-d-quiet">Dailymotion</span>
-            </a>
-          </li>
-        )}
-        {streaming.map((x) => (
-          <li key={x.url}>
-            <a href={x.url} target="_blank" rel="noreferrer">
-              <LinkMark link={x} dot />
-              <span>{x.site}</span>
-              <span className="ws-d-quiet">
-                {t('series.link.stream')}
-                {x.language ? ` · ${x.language}` : ''}
-              </span>
-            </a>
-          </li>
-        ))}
-        {other.map((x) => (
-          <li key={x.url}>
-            <a href={x.url} target="_blank" rel="noreferrer">
-              <LinkMark link={x} />
-              <span>{x.site}</span>
-              <span className="ws-d-quiet">
-                {x.type === 'SOCIAL' ? t('series.link.social') : t('series.link.info')}
-              </span>
-            </a>
-          </li>
-        ))}
-        <li>
-          <a href={own.href} target="_blank" rel="noreferrer">
-            <LinkMark link={own} wide={own.wide} />
-            <span>{own.label}</span>
-            <span className="ws-d-quiet">{t('series.link.info')}</span>
-          </a>
-        </li>
-      </ul>
+      {(m.trailer?.site === 'dailymotion' || streaming.length > 0 || other.length > 0) && (
+        <>
+          <h3 className="ws-d-h3">{t('series.watchMore')}</h3>
+          <ul className="ws-d-links">
+            {m.trailer?.site === 'dailymotion' && (
+              <li>
+                <a href={`https://www.dailymotion.com/video/${m.trailer.id}`} target="_blank" rel="noreferrer">
+                  <Play aria-hidden size="1rem" />
+                  <span>{t('series.link.trailer')}</span>
+                  <span className="ws-d-quiet">Dailymotion</span>
+                </a>
+              </li>
+            )}
+            {streaming.map((x) => (
+              <li key={x.url}>
+                <a href={x.url} target="_blank" rel="noreferrer">
+                  <LinkMark link={x} dot />
+                  <span>{x.site}</span>
+                  <span className="ws-d-quiet">
+                    {t('series.link.stream')}
+                    {x.language ? ` · ${x.language}` : ''}
+                  </span>
+                </a>
+              </li>
+            ))}
+            {other.map((x) => (
+              <li key={x.url}>
+                <a href={x.url} target="_blank" rel="noreferrer">
+                  <LinkMark link={x} />
+                  <span>{x.site}</span>
+                  <span className="ws-d-quiet">
+                    {x.type === 'SOCIAL' ? t('series.link.social') : t('series.link.info')}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {m.trailer?.site === 'youtube' && <Trailer id={m.trailer.id} art={m.bannerImage} focus={bannerFocus} />}
       {children}
       <SourceLine primary={own} dubDates={dubDates} mappedBy={mappedBy} />

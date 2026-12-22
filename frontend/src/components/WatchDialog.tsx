@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth, useMediaServer, useProviders } from '../hooks'
 import { useTranslation } from 'react-i18next'
-import { Button, Dialog, Field, Input, Select } from 'fluid-lycoris'
+import { Button, Dialog, Field, Input, Select, Switch } from 'fluid-lycoris'
+import { Link } from 'react-router'
 import {
   api,
   ApiError,
@@ -38,6 +39,7 @@ import {
   subfolderTargetDir,
   syncRequestPath,
   syncTargetDir,
+  useLocalTargetLabel,
   useTargetFolder,
 } from './useTargetFolder'
 import { useFolderKind } from './watchDefaults'
@@ -207,6 +209,7 @@ export function WatchForm({
   )
   const [localBrowse, setLocalBrowse] = useState('')
   const [error, setError] = useState('')
+  const [exists, setExists] = useState(false)
   // a save refused because the target cannot be written: explained in full
   // rather than as a Go error string, same as on the dashboard
   const [fsError, setFsError] = useState<{ code: string; dir: string } | null>(null)
@@ -228,6 +231,7 @@ export function WatchForm({
   // the folder the files really land in, and whether it is there yet
   const targetDir = subfolderTargetDir(f.localPath, f.remotePath, subMode, seriesTitle, subSep, seasonFolder)
   const { entries: targetEntries, missing: targetMissing } = useTargetFolder(targetDir)
+  const targetLabel = useLocalTargetLabel(targetDir)
   // a watch moved to another folder: its files can come along. The folders as
   // the backend sees them (the stored path, plus the remote folder's name with
   // a subfolder), so this asks exactly when the server would move something
@@ -288,6 +292,7 @@ export function WatchForm({
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
+    setExists(false)
     setFsError(null)
     // a regex rule without its pattern renames nothing, and would be saved as
     // "off": say so instead of dropping what the switch promised
@@ -332,7 +337,10 @@ export function WatchForm({
       if (isFsErrorCode(body?.errorCode)) {
         setFsError({ code: body!.errorCode!, dir: body?.path ?? '' })
       } else {
-        setError(err instanceof Error ? err.message : t('app.error'))
+        // a second watch for the same folder: say so, and where the first one is
+        const dup = err instanceof ApiError && err.status === 409
+        setExists(dup)
+        setError(dup ? t('watch.alreadyExists') : err instanceof Error ? err.message : t('app.error'))
       }
     } finally {
       setBusy(false)
@@ -378,6 +386,11 @@ export function WatchForm({
             {t('watch.browse')}
           </Button>
         </div>
+        {!isRemote && !f.localPath.trim() && (
+          <p className="mt-1 text-xs text-t-muted">
+            {t('remote.syncTarget')} <span className="font-mono text-t-secondary">{targetLabel}</span>
+          </p>
+        )}
         {browse === which && (
           <div className="mt-2 flex max-h-56 flex-col overflow-hidden rounded-lg border border-border-subtle bg-bg-secondary/40">
             {/* back goes up a folder before it closes the dialog */}
@@ -452,7 +465,7 @@ export function WatchForm({
                 />
                 {t('watch.replaceOld')}
               </label>
-              <Hint text={t('watch.replaceOldHint')} />
+              <Hint text={t('watch.replaceOldHint')} about={t('watch.replaceOld')} />
             </div>
           )}
           {/* no folder name: several levels can be missing at once, and
@@ -482,7 +495,7 @@ export function WatchForm({
                 so the column edge never shifts between sections */}
           {/* the match is the catalogue's: one place to correct it, one
               source it is searched on, whichever page it is opened from */}
-          {watchId ? (
+          {watchId && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="min-w-0 text-ctl-sm">
                 {matchId
@@ -497,8 +510,6 @@ export function WatchForm({
                 {t('watch.matchChange')}
               </Button>
             </div>
-          ) : (
-            <p className="text-ctl-sm text-t-muted">{t('watch.matchFollows')}</p>
           )}
           {/* an explanation that failed (provider down) still opens it, on the
               source the match has: the button is the only way to correct */}
@@ -540,7 +551,12 @@ export function WatchForm({
                     <Field
                       key={key}
                       label={t(key === 'wantDub' ? 'watch.wantDub' : 'watch.wantSub')}
-                      hint={key === 'wantDub' ? <Hint text={t('watch.langHint')} /> : undefined}
+                      hint={
+                        <Hint
+                          text={t('watch.langHint')}
+                          about={t(key === 'wantDub' ? 'watch.wantDub' : 'watch.wantSub')}
+                        />
+                      }
                     >
                       <Select value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}>
                         <option value="">{t('watch.langAny')}</option>
@@ -554,7 +570,10 @@ export function WatchForm({
                   )
                 })}
                 {f.wantDub && (
-                  <Field label={t('watch.dubLag')} hint={<Hint text={t('watch.dubLagHint')} />}>
+                  <Field
+                    label={t('watch.dubLag')}
+                    hint={<Hint text={t('watch.dubLagHint')} about={t('watch.dubLag')} />}
+                  >
                     <Input
                       type="number"
                       min={0}
@@ -595,7 +614,11 @@ export function WatchForm({
                         <Field
                           key={key}
                           label={t(key === 'plexAudioLang' ? 'watch.plexAudio' : 'watch.plexSub')}
-                          hint={key === 'plexAudioLang' ? <Hint text={t('watch.plexHint')} /> : undefined}
+                          hint={
+                            key === 'plexAudioLang' ? (
+                              <Hint text={t('watch.plexHint')} about={t('watch.plexAudio')} />
+                            ) : undefined
+                          }
                         >
                           <Select value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}>
                             <option value="">{t('watch.plexNoChange')}</option>
@@ -615,23 +638,17 @@ export function WatchForm({
             )}
 
             <section className="ws-form-sec space-y-3" aria-label={t('watch.sectionRename')}>
-              <div className="flex items-center justify-between">
-                <h3 className="ws-form-h">{t('watch.sectionRename')}</h3>
-                <label className="flex items-center gap-2 text-sm text-t-secondary">
-                  <input
-                    type="checkbox"
-                    checked={renameOn}
-                    onChange={(e) => {
-                      setRenameOn(e.target.checked)
-                      // the field would show the default as a placeholder only,
-                      // and an empty template is saved as "off"
-                      if (e.target.checked && !f.template && !f.pattern)
-                        setF({ ...f, mode: 'template', template: DEFAULT_TEMPLATE })
-                    }}
-                  />
-                  {t('watch.renameToggle')}
-                </label>
-              </div>
+              <Switch
+                label={t('watch.renameToggle')}
+                checked={renameOn}
+                onChange={(e) => {
+                  setRenameOn(e.target.checked)
+                  // the field would show the default as a placeholder only,
+                  // and an empty template is saved as "off"
+                  if (e.target.checked && !f.template && !f.pattern)
+                    setF({ ...f, mode: 'template', template: DEFAULT_TEMPLATE })
+                }}
+              />
 
               {renameOn && (
                 <>
@@ -667,7 +684,17 @@ export function WatchForm({
           <div className="max-h-40 min-w-0 basis-full space-y-2 overflow-y-auto" role="alert">
             {fsError && <FsErrorNote code={fsError.code} dir={fsError.dir} />}
             {error && (
-              <p className="rounded-md border border-err/40 px-3 py-2 text-sm wrap-break-word text-err">{error}</p>
+              <p className="rounded-md border border-err/40 px-3 py-2 text-sm wrap-break-word text-err">
+                {error}
+                {exists && (
+                  <>
+                    {' '}
+                    <Link className="t-link" to="/watches" onClick={onClose}>
+                      {t('watch.openExisting')}
+                    </Link>
+                  </>
+                )}
+              </p>
             )}
           </div>
         )}

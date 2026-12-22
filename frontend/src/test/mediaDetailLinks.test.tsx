@@ -46,11 +46,12 @@ describe('MediaDetail outbound links', () => {
     expect(row(container, 'Crunchyroll').querySelector('.ws-d-dot')).not.toBeNull()
   })
 
-  it("gives the provider's own link its brand mark", () => {
+  it("lists the provider's own link once, in the credit, not again among the links", () => {
     const { container } = view()
-    const mark = row(container, 'AniList').querySelector('.ws-d-mark') as HTMLElement
-    expect(mark.querySelector('img')).not.toBeNull()
-    expect(mark.style.getPropertyValue('--lc')).toBe('#0b1622')
+    expect(row(container, 'AniList')).toBeUndefined()
+    const credit = container.querySelectorAll('.ws-d-src a[href*="anilist.co"]')
+    expect(credit).toHaveLength(1)
+    expect(credit[0].querySelector('img')).not.toBeNull()
   })
 })
 

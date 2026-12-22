@@ -74,6 +74,9 @@ export function RematchForm({
   const [q, setQ] = useState(item.entry.name)
   const [results, setResults] = useState<Media[]>([])
   const [pickError, setPickError] = useState('')
+  // a search that came back empty says so; before the first answer there is nothing to say
+  // the query the shown result belongs to, so the empty message never names unsent typing
+  const [searched, setSearched] = useState<string | null>(null)
   const { tvdbApiKeySet, tmdbApiKeySet } = useProviders()
   const hasKey = (p: Provider) => (p === 'tvdb' ? tvdbApiKeySet : p === 'tmdb' ? tmdbApiKeySet : true)
   // The provider searched: the folder's current or expected source, AniList
@@ -140,6 +143,7 @@ export function RematchForm({
       }
       if (mySeq !== seq.current) return // a newer request superseded this one
       setResults(next)
+      setSearched(q.trim())
       setLinked(source)
       setPickError('')
     } catch (err) {
@@ -225,11 +229,13 @@ export function RematchForm({
             // under the new one while the new search is on its way
             seq.current++
             setResults([])
+            setSearched(null)
             setLinked('')
             setChosen(p)
           }}
           options={PROVIDERS.map((p) => ({ value: p, label: PROVIDER_LABEL[p], disabled: !hasKey(p) }))}
         />
+        {(!tvdbApiKeySet || !tmdbApiKeySet) && <p className="text-xs text-t-muted">{t('remote.providerNeedsKey')}</p>}
         {provider !== 'anilist' && (
           <Segmented
             aria-label={t('remote.searchKind')}
@@ -237,6 +243,7 @@ export function RematchForm({
             onChange={(k) => {
               seq.current++
               setResults([])
+              setSearched(null)
               setLinked('')
               setChosenKind(k)
             }}
@@ -247,9 +254,6 @@ export function RematchForm({
           />
         )}
       </div>
-      {(!tvdbApiKeySet || !tmdbApiKeySet) && (
-        <p className="mb-2 text-xs text-t-muted">{t('remote.providerNeedsKey')}</p>
-      )}
       <div className="mb-1 flex gap-2">
         <label className="sr-only" htmlFor="rematch-q">
           {t('remote.search')}
@@ -285,13 +289,25 @@ export function RematchForm({
               <span className="min-w-0">
                 <span className="block truncate text-sm">{mediaTitle(m)}</span>
                 <span className="text-xs text-t-muted">
-                  {m.seasonYear} · {m.format} · {m.episodes} EP
+                  {[
+                    m.seasonYear > 0 ? m.seasonYear : '',
+                    m.format
+                      ? m.episodes > 1
+                        ? t('series.formatEps', { format: t(`series.format.${m.format}`, m.format), count: m.episodes })
+                        : t(`series.format.${m.format}`, m.format)
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               </span>
             </button>
           </li>
         ))}
       </ul>
+      <p className="mt-2 text-xs text-t-muted empty:hidden" role="status">
+        {searched !== null && !pickError && results.length === 0 ? t('watch.searchNone', { query: searched }) : ''}
+      </p>
       {pickError && (
         <p className="mt-2 text-xs text-err" role="alert">
           {pickError}
