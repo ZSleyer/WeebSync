@@ -27,7 +27,6 @@
 }
 
 .ws-trash { display: flex; flex-direction: column; min-height: 100%; }
-.ws-trash-hint { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--fg-3); max-width: 60ch; }
 .ws-trash .t-row-t > span { line-height: 1.4; }
 .ws-trash-foot {
   position: sticky;

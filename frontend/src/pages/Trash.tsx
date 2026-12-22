@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { File, Folder, Trash2, Undo2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Button, IconButton, Row, Rows } from 'fluid-lycoris'
+import { Button, Help, IconButton, Row, Rows } from 'fluid-lycoris'
 import { api, fmtBytes, type TrashEntry } from '../api'
 import { useAuth } from '../hooks'
 import { useConfirm } from '../components/confirm'
@@ -46,15 +46,14 @@ export default function TrashPage() {
   const admin = !!user?.isAdmin
   // refetch on opening: the button on Files keeps the cache fresh for a minute
   const { data: entries, isPending, error } = useQuery({ ...trashQuery, refetchOnMount: 'always' })
-  const [actionError, setActionError] = useState('')
   const done = () => {
-    setActionError('')
     void qc.invalidateQueries({ queryKey: ['trash'] })
     void qc.invalidateQueries({ queryKey: ['local'] })
     void qc.invalidateQueries({ queryKey: ['catalog', 0] }) // the local catalog grid counts these files
   }
-  const fail = (e: unknown) => setActionError(e instanceof Error ? e.message : String(e))
   const toast = useToast()
+  // a toast: the list can be long and an inline line would sit below the fold
+  const fail = (e: unknown) => toast({ message: e instanceof Error ? e.message : String(e), error: true })
   const restore = useMutation({
     mutationFn: (e: TrashEntry) => api.post('/api/trash/restore', { path: e.path }),
     onSuccess: (_, e) => {
@@ -115,14 +114,16 @@ export default function TrashPage() {
 
   return (
     <div className="ws-trash">
-      <p className="ws-trash-hint">{t('trash.hint')}</p>
       {isPending ? (
         <Loading page />
       ) : error ? (
         <p className="py-4 text-sm text-err">{error.message}</p>
       ) : entries!.length === 0 ? (
         <div className="ws-empty">
-          <b>{t('trash.empty0')}</b>
+          <p className="t-help-cap">
+            <b>{t('trash.empty0')}</b>
+            <Help about={t('trash.label')}>{t('trash.hint')}</Help>
+          </p>
         </div>
       ) : (
         <Rows>
@@ -167,16 +168,16 @@ export default function TrashPage() {
           ))}
         </Rows>
       )}
-      {actionError && (
-        <p className="py-2 text-sm text-err" role="alert">
-          {actionError}
-        </p>
-      )}
-      {entries && (
+      {entries && entries.length > 0 && (
         <div className="ws-trash-foot">
-          <span>{t('trash.total', { count: entries.length, size: fmtBytes(total) })}</span>
+          <span>
+            {t('trash.total', { count: entries.length, size: fmtBytes(total) })}
+            <Help className="ml-1" about={t('trash.label')}>
+              {t('trash.hint')}
+            </Help>
+          </span>
           {admin && (
-            <Button variant="danger" disabled={busy || entries.length === 0} onClick={() => void emptyAll()}>
+            <Button variant="danger" disabled={busy} onClick={() => void emptyAll()}>
               {t('trash.empty')}
             </Button>
           )}

@@ -47,9 +47,7 @@ describe('Entdecken row text', () => {
 
   it('says how current the lists are', () => {
     const now = new Date(2026, 9, 14, 18, 0).getTime()
-    expect(asOfLine(new Date(2026, 9, 14, 9, 5).getTime(), now, 'de', de)).toBe(
-      'Stand von heute, 09:05. WeebSync prüft alle 30 Minuten neu.',
-    )
+    expect(asOfLine(new Date(2026, 9, 14, 9, 5).getTime(), now, 'de', de)).toBe('Stand von heute, 09:05.')
     expect(asOfLine(new Date(2026, 9, 12, 9, 5).getTime(), now, 'de', de)).toMatch(/^Stand vom 12\.10\.?, 09:05\./)
   })
 })

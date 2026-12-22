@@ -49,6 +49,17 @@ describe('PathCrumbs', () => {
     expect(outer).not.toHaveBeenCalled()
   })
 
+  it('leaves the editor without going anywhere: cancel, or an unchanged path', () => {
+    const { row, onNavigate } = crumbs()
+    fireEvent.click(row)
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }))
+    expect(editor()).toBeNull()
+    fireEvent.click(row)
+    fireEvent.click(screen.getByRole('button', { name: 'files.openPath' }))
+    expect(editor()).toBeNull()
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
+
   it('opens the path editor from the empty space of the row', () => {
     const { row } = crumbs()
     expect(editor()).toBeNull()

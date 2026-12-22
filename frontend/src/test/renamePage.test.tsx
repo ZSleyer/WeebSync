@@ -108,4 +108,14 @@ describe('Rename page on a phone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'files.openPath' }))
     await waitFor(() => expect(router.state.location.search).toBe('?path=Anime%2FShow%2FSeason+1'))
   })
+
+  it('drops a preview error once the rule is cleared', async () => {
+    mount()
+    vi.spyOn(api, 'post').mockRejectedValue(new Error('bad template'))
+    const rule = (await screen.findByLabelText('watch.template')) as HTMLInputElement
+    fireEvent.change(rule, { target: { value: '{{' } })
+    expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent('bad template')
+    fireEvent.change(rule, { target: { value: '' } })
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
 })

@@ -21,6 +21,8 @@ afterEach(() => {
 const PAGES = [
   { to: '/', key: 'nav.dashboard', icon: LayoutDashboard },
   { to: '/calendar', key: 'nav.calendar', icon: CalendarDays },
+  // the rules page is a page entry of the shell, not a settings section
+  { to: '/rules', key: 'settings.nav.rules', icon: CalendarDays },
 ]
 
 function FilesProbe() {
@@ -157,6 +159,16 @@ describe('CommandPalette', () => {
     expect(screen.getByText('palette.recent')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('option', { name: /suggestions\.tabUpgrades/ })[0])
     expect(await screen.findByText('at /discover/upgrades')).toBeInTheDocument()
+  })
+
+  it('lists the main pages while the field is empty, before the Discover sections', async () => {
+    app()
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    await screen.findByRole('combobox')
+    const pages = await screen.findByText('palette.groups.pages')
+    const discover = screen.getByText('palette.discover')
+    expect(pages.compareDocumentPosition(discover) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('option', { name: /calendar/ })).toBeInTheDocument()
   })
 
   it('leads to the rules page of their own', async () => {

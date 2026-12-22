@@ -82,6 +82,7 @@ export default function Rename() {
     if (!hasRule) {
       // oxlint-disable-next-line react/set-state-in-effect -- dropping the preview when the rule is cleared is the point
       setPreview(null)
+      setPreviewErr('')
       return
     }
     let stale = false // an in-flight preview must not overwrite a newer one
@@ -129,6 +130,10 @@ export default function Rename() {
     },
   })
 
+  // an apply error belongs to the folder and rule it failed for
+  const resetApply = doApply.reset
+  useEffect(() => resetApply(), [ruleKey, resetApply])
+
   const toggle = (old: string) =>
     setPicked((prev) => {
       const next = new Set(prev)
@@ -141,18 +146,13 @@ export default function Rename() {
 
   return (
     <div>
-      <header className="mb-6 hidden lg:block">
-        <h2 className="font-display text-xl font-semibold tracking-wider">{t('rename.title')}</h2>
-        <Badge className="mt-1">{t('rename.sub')}</Badge>
-      </header>
-
       <div className="grid gap-4 lg:grid-cols-[minmax(16rem,0.5fr)_1fr]">
         {wide ? (
           <Panel as="section" className="flex h-96 min-w-0 flex-col" aria-label={t('rename.folderSection')}>
             <div className="border-b border-border-subtle px-3 py-2">
-              <Badge>
+              <p className="truncate text-xs text-t-muted" title={folderLabel}>
                 {t('rename.folder')}: {folderLabel}
-              </Badge>
+              </p>
             </div>
             <LocalPicker path={path} onNavigate={setPath} />
           </Panel>
@@ -172,6 +172,7 @@ export default function Rename() {
                 fetchPath={(p) => `/api/browse/local?path=${encodeURIComponent(p)}`}
                 queryKey={['local']}
                 ariaLabel={t('rename.folder')}
+                placeholder={folderLabel}
               />
               {draftPending && (
                 <Button type="submit" size="sm">

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Files as FilesIcon } from 'lucide-react'
-import { SectionHeading, TextLink } from 'fluid-lycoris'
+import { Help, SectionHeading, TextLink } from 'fluid-lycoris'
 import { mediaTitle, type Media } from '../api'
 import { countdown } from '../countdown'
 import { CatalogTile } from './CatalogTile'
@@ -149,9 +149,13 @@ function Section({
         id={`${id}-heading`}
         tone="accent-2"
         title={title}
-        action={<span className="text-sm text-t-muted tabular-nums">{rows.length}</span>}
+        action={
+          <span className="inline-flex items-center gap-1 text-sm text-t-muted tabular-nums">
+            {rows.length}
+            <Help about={title}>{hint}</Help>
+          </span>
+        }
       />
-      <p className="ws-cat-note">{hint}</p>
       <div className="ws-cat-grid">
         {rows.map(({ m, e }) => {
           const folder = elsewhere[m.id]

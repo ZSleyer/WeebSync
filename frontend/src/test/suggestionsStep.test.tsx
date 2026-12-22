@@ -52,7 +52,7 @@ describe('the +1 on the suggestions page', () => {
   it('is not offered while list changes are off, a line says where to allow them', async () => {
     renderWatchlist(false)
     const link = await screen.findByRole('link', { name: 'suggestions.plusOneAllow' })
-    expect(link.getAttribute('href')).toBe('/settings/integrations#anilist')
+    expect(link.getAttribute('href')).toBe('/settings/account#anilist')
     // +1 was the row's only action here, so the menu is gone with it
     expect(screen.queryByRole('button', { name: 'discover.more' })).toBeNull()
     expect(screen.queryByText('suggestions.plusOne')).toBeNull()

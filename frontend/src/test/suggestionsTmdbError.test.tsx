@@ -58,7 +58,7 @@ describe('TMDB errors on the suggestion lists', () => {
     expect(await screen.findByText('suggestions.tmdbUnauthorized', { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'suggestions.tmdbRelink' })).toHaveAttribute(
       'href',
-      '/settings/integrations#tmdb',
+      '/settings/account#tmdb',
     )
   })
 
@@ -79,7 +79,7 @@ describe('TMDB errors on the suggestion lists', () => {
   it('no note without an error', async () => {
     serve(blob({}))
     renderIn(<BucketSection bucket="watchlist" />)
-    expect(await screen.findByText('suggestions.empty')).toBeInTheDocument()
+    expect(await screen.findByText('discover.empty.watchlist')).toBeInTheDocument()
     expect(screen.queryByText(/suggestions\.tmdb/)).toBeNull()
   })
 })

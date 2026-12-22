@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth, useMediaServer } from '../hooks'
 import { useTranslation } from 'react-i18next'
-import { Button, Checkbox, Radio, TextLink } from 'fluid-lycoris'
+import { Button, Checkbox, Help, Radio, TextLink } from 'fluid-lycoris'
 import type { LocalSeason, UpgradeDims, UpgradeSuggestion, UpgradeVariant } from '../api'
 import type { WatchFields } from './WatchDialog'
 import ActionMenu from './ActionMenu'
@@ -139,7 +139,6 @@ export default function UpgradeCard({
   const season = u.isMovie ? undefined : u.season > 0 ? t('suggestions.season', { season: u.season }) : undefined
   const menu = [
     ...(canLoad ? [{ key: 'adjust', label: t('discover.adjust'), onClick: () => onSync(req()) }] : []),
-    ...(u.media && onDetails ? [{ key: 'details', label: t('remote.details'), onClick: () => onDetails(u) }] : []),
     ...(u.links?.plex
       ? [
           {
@@ -149,7 +148,7 @@ export default function UpgradeCard({
           },
         ]
       : []),
-    ...(onOpenRemote ? [{ key: 'open', label: t('plex.openBrowser'), onClick: () => onOpenRemote(chosen) }] : []),
+    ...(onOpenRemote ? [{ key: 'open', label: t('discover.openFiles'), onClick: () => onOpenRemote(chosen) }] : []),
   ]
   const chosenName = splitFolder(chosen.folder).name
   return (
@@ -182,7 +181,13 @@ export default function UpgradeCard({
       </span>
       <span className="sg-cand">
         {t('suggestions.basis', { axes: axesWon(u.from, chosen, dims, t) })}
-        {langUnconfirmed && <span className="sg-warn"> {t('suggestions.basisLangUnverified')}</span>}
+        {langUnconfirmed && (
+          <span className="sg-warn">
+            {' '}
+            {t('suggestions.langUnverified')}
+            <Help about={t('suggestions.langUnverified')}>{t('suggestions.basisLangUnverified')}</Help>
+          </span>
+        )}
       </span>
       {(others.length > 0 || (u.localSeasons ?? []).length > 0) && (
         <button type="button" className="sg-more" aria-expanded={more} onClick={() => setMore(!more)}>

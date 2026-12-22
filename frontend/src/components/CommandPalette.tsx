@@ -7,7 +7,7 @@ import {
   type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
-import { File, Folder, Search, Sparkles, Settings, Tv, X, type LucideProps } from 'lucide-react'
+import { File, Folder, Search, Settings, Tv, X, type LucideProps } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
@@ -260,9 +260,10 @@ function Palette({ pages, initial, onClose }: { pages: PalettePage[]; initial: s
   ]
 
   const needle = q.trim().toLocaleLowerCase()
-  // the empty field: what was opened last, then what there is to discover -
-  // the suggestion lists with how much waits in each and the assistant. On a
-  // phone the search took the suggestions' place in the tab bar.
+  // the empty field: what was opened last, then the main pages, then what
+  // there is to discover - the suggestion lists with how much waits in each
+  // and the assistant. On a phone the search took the suggestions' place in
+  // the tab bar.
   // held in state, so forgetting one redraws the list
   const [recentIds, setRecentIds] = useState(readRecent)
   const forget = (id: string) => {
@@ -296,9 +297,11 @@ function Palette({ pages, initial, onClose }: { pages: PalettePage[]; initial: s
         })
       : []
   // the server already matched the files; they are only capped here
+  const rest = (l: Entry[]) => l.filter((d) => !recent.some((r) => r.id === d.id))
+  const pageEntries = entries.filter((e) => e.group === 'pages')
   const shown: Entry[] = needle
     ? [...groupHits(entries, needle), ...files.slice(0, GROUP_MAX.files)]
-    : [...recent, ...discover.filter((d) => !recent.some((r) => r.id === d.id))]
+    : [...recent, ...rest(pageEntries), ...rest(discover)]
   const sel = Math.min(at, shown.length - 1)
 
   const run = (e: Entry) => {
@@ -370,7 +373,8 @@ function Palette({ pages, initial, onClose }: { pages: PalettePage[]; initial: s
   const headingAt = (i: number): string | null => {
     if (!needle) {
       if (i === 0 && recent.length > 0) return t('palette.recent')
-      if (i === recent.length) return t('palette.discover')
+      if (i === recent.length) return t(rest(pageEntries).length > 0 ? 'palette.groups.pages' : 'palette.discover')
+      if (i === recent.length + rest(pageEntries).length) return t('palette.discover')
       return null
     }
     const g = shown[i].group
@@ -454,26 +458,25 @@ function Palette({ pages, initial, onClose }: { pages: PalettePage[]; initial: s
                       share its line with a long path */}
                   <span className="pal-t">
                     <strong>{e.label}</strong>
-                    <span className="pal-sub">
-                      {e.tint && <span aria-hidden className="t-src-dot" style={tint(e.tint)} />}
-                      <span className={e.path ? 'pal-where' : 'pal-sub-t'}>{e.sub}</span>
-                      {e.path && (
-                        <>
-                          <span aria-hidden>·</span>
-                          {/* rtl puts the ellipsis at the start, bdi keeps the path itself in order */}
-                          <span dir="rtl" className="pal-path" title={e.path}>
-                            <bdi>{e.path}</bdi>
-                          </span>
-                        </>
-                      )}
-                    </span>
+                    {/* a page's subtitle would only repeat the group heading */}
+                    {e.group !== 'pages' && (
+                      <span className="pal-sub">
+                        {e.tint && <span aria-hidden className="t-src-dot" style={tint(e.tint)} />}
+                        <span className={e.path ? 'pal-where' : 'pal-sub-t'}>{e.sub}</span>
+                        {e.path && (
+                          <>
+                            <span aria-hidden>·</span>
+                            {/* rtl puts the ellipsis at the start, bdi keeps the path itself in order */}
+                            <span dir="rtl" className="pal-path" title={e.path}>
+                              <bdi>{e.path}</bdi>
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    )}
                   </span>
                   {isRecent && (
                     <>
-                      {/* a pointer that hovers learns the key; Delete works from the field */}
-                      <Kbd aria-hidden className="pal-hint">
-                        {t('palette.keys.delete')}
-                      </Kbd>
                       {/* a touch screen has no Delete key: the X forgets the entry,
                           the row itself still opens it */}
                       <button
@@ -509,12 +512,6 @@ function Palette({ pages, initial, onClose }: { pages: PalettePage[]; initial: s
         {needle && !isError && shown.length === 0 && !isFetching && asked.toLocaleLowerCase() === needle && (
           <p className="pal-none" role="status">
             {t('palette.none', { q: q.trim() })}
-          </p>
-        )}
-        {!needle && shown.length === 0 && (
-          <p className="pal-none">
-            <Sparkles aria-hidden size={16} />
-            {t('palette.hint')}
           </p>
         )}
       </div>

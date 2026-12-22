@@ -67,10 +67,13 @@ describe('Files action errors', () => {
     )
     fireEvent.click((await screen.findAllByRole('checkbox', { name: 'files.checkItem' }))[0])
     fireEvent.click(await screen.findByRole('button', { name: /local\.delete/ }))
-    expect((await screen.findByRole('alert')).textContent).toBe('permission denied')
-    // the folder changes: the message belonged to the old one
+    expect((await screen.findByRole('alert')).textContent).toBe('A: permission denied')
+    // the item that failed stays ticked, so a retry is one tap
+    expect(screen.getAllByRole('checkbox', { name: 'files.checkItem' })[0]).toBeChecked()
+    // leave the selection, then change the folder: the message belonged to the old one
+    fireEvent.click(screen.getByRole('button', { name: /files\.checkedCount/ }))
     fireEvent.click(await screen.findByText('B'))
     await waitFor(() => expect(router.state.location.search).toContain('path=B'))
-    expect(screen.queryByText('permission denied')).toBeNull()
+    expect(screen.queryByText('A: permission denied')).toBeNull()
   })
 })

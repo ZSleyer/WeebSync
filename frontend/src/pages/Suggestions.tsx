@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { Button, Checkbox, IconButton, Rows, TextLink } from 'fluid-lycoris'
+import { Button, Checkbox, IconButton, Rows, TextLink, useMediaQuery } from 'fluid-lycoris'
+import { WIDE_MQ } from '../components/PageActions'
 import { useToast, useFailToast } from '../components/toast'
 import {
   api,
@@ -42,6 +43,7 @@ import {
   SugRow,
   useDismiss,
   useLateRise,
+  useUpgradeLoad,
   type DiscoverNavGroup,
 } from './DiscoverParts'
 import { asOfLine, copyLine, listOf, metaLine, progressLine, shortPath } from './discoverText'
@@ -55,7 +57,7 @@ import './discover.css'
 // own address under /discover (discoverRoutes.ts).
 
 // where TMDB is linked again after it stopped accepting the session
-const TMDB_SETTINGS = '/settings/integrations#tmdb'
+const TMDB_SETTINGS = '/settings/account#tmdb'
 
 // the head of each list section: title and the quiet line under it
 const HEADS: Record<Exclude<DiscoverSection, 'assistant'>, string> = {
@@ -68,6 +70,17 @@ const HEADS: Record<Exclude<DiscoverSection, 'assistant'>, string> = {
   ignored: 'suggestions.ignored',
 }
 
+// what a section is for, behind the ? in its head: one text per section,
+// with what the section's own controls need to say folded in
+function helpOf(section: Exclude<DiscoverSection, 'assistant'>, t: (k: string) => string, admin: boolean) {
+  const more: Partial<Record<typeof section, string>> = {
+    recommended: 'discover.sub.recommendedWhy',
+    upgrades: 'suggestions.upgradeOrderHint',
+    duplicates: admin ? 'suggestions.dupTrashHint' : '',
+  }
+  return [t(`discover.sub.${section}`), more[section] && t(more[section])].filter(Boolean).join(' ')
+}
+
 /**
  * The frame: the sections menu (a sticky strip on a phone, a column on a
  * desktop) and the open section with its head. /discover itself is the
@@ -77,6 +90,7 @@ export default function SuggestionsLayout() {
   const { t } = useTranslation()
   const { data: ai } = useAiStatus()
   const { data } = useSuggestions()
+  const { data: user } = useAuth()
   const counts = useCounts()
   const { pathname } = useLocation()
   const section = sectionOf(pathname.split('/')[2])
@@ -94,9 +108,7 @@ export default function SuggestionsLayout() {
     <div className="dc" data-hub={section ? undefined : ''}>
       <DiscoverNav label={t('discover.navLabel')} groups={groups} current={section} />
       <div className="dc-body">
-        {onList && (
-          <DiscoverHead title={t(HEADS[section])} sub={t(`discover.sub.${section}`, { count: counts[section] ?? 0 })} />
-        )}
+        {onList && <DiscoverHead title={t(HEADS[section])} help={helpOf(section, t, !!user?.isAdmin)} />}
         {/* the blob is assembled in the background every half hour; while it
             is, a list may be short or empty */}
         {onList && section !== 'ignored' && data?.building && (
@@ -121,11 +133,19 @@ export function DiscoverHub() {
   const { t, i18n } = useTranslation()
   const [params] = useSearchParams()
   const { data: ai } = useAiStatus()
-  const { data } = useSuggestions()
+  const { data, isLoading } = useSuggestions()
   const { data: dismissed } = useDismissed()
   const counts = useCounts()
+  const wide = useMediaQuery(WIDE_MQ)
   const tab = sectionOf(params.get('tab'))
   if (tab) return <Navigate replace to={slugOf(tab)} />
+  // the desktop column already lists every section: the overview would show
+  // the same sections a second time, so it opens the first one that has
+  // entries once the counts are in (the first one when none has)
+  if (wide) {
+    if (isLoading) return <SkeletonRows />
+    return <Navigate replace to={slugOf(firstFilled(counts))} />
+  }
   const covers = (id: DiscoverSection): string[] => {
     const list: { cover?: string }[] =
       id === 'ignored' ? (dismissed ?? []) : id === 'assistant' ? [] : (data?.[id] ?? [])
@@ -133,7 +153,7 @@ export function DiscoverHub() {
   }
   return (
     <div className="dc-hub">
-      <DiscoverHead title={t('discover.hub')} sub={t('discover.hubSub')} />
+      <DiscoverHead title={t('discover.hub')} />
       {LAYOUT.map((g) => {
         const items = g.items.filter(([id]) => id !== 'assistant' || ai?.configured)
         if (!items.length) return null
@@ -151,7 +171,6 @@ export function DiscoverHub() {
                       </span>
                       <span className="dc-hub-text">
                         <strong>{t(key)}</strong>
-                        <span>{t(`suggestions.hub.${id}`)}</span>
                       </span>
                       {counts[id] != null && (
                         <span className="dc-hub-count">{counts[id]!.toLocaleString(i18n.language)}</span>
@@ -173,6 +192,12 @@ export function DiscoverHub() {
       })}
     </div>
   )
+}
+
+/** The first list section with entries, else the first section. */
+export function firstFilled(counts: Partial<Record<DiscoverSection, number>>): DiscoverSection {
+  const lists = LAYOUT.flatMap((g) => g.items.map(([id]) => id)).filter((id) => id !== 'assistant' && id !== 'ignored')
+  return lists.find((id) => (counts[id] ?? 0) > 0) ?? LAYOUT[0].items[0][0]
 }
 
 type WatchReq = { serverId: number; name: string; initial: WatchFields; inCard?: boolean }
@@ -285,10 +310,10 @@ export function BucketSection({ bucket }: { bucket: 'trending' | 'watchlist' | '
   else if (isError && !data) body = <LoadFailed onRetry={() => void refetch()} />
   else if (!items.length)
     body =
-      bucket === 'recommended' ? (
-        <EmptyNote title={t('suggestions.empty')} sub={t('suggestions.emptyRecommended')} />
+      bucket === 'watchlist' ? (
+        <EmptyNote title={t('discover.empty.watchlist')} sub={t('discover.empty.watchlistSub')} />
       ) : (
-        <EmptyNote title={t('suggestions.empty')} />
+        <EmptyNote title={t(`discover.empty.${bucket}`)} />
       )
   else if (bucket === 'trending')
     body = (
@@ -427,7 +452,7 @@ export function BucketSection({ bucket }: { bucket: 'trending' | 'watchlist' | '
           title={sync.name}
           serverId={sync.serverId}
           initial={sync.initial}
-          saveLabel={t('suggestions.syncOnce')}
+          saveLabel={t('discover.once')}
           onSave={async (f) => {
             const r = await api.post<SyncResult>('/api/downloads/sync', { serverId: sync.serverId, ...f })
             // nothing queued: the reason goes back into the open dialog
@@ -474,23 +499,6 @@ function SugItemRow({
   const [more, setMore] = useState(false)
   const c0 = it.candidates[0]
 
-  // a one-off copy straight into the queue when the suggestion has no plan
-  // of its own; with one the dialog shows where it lands first
-  const once = async (c: Cand) => {
-    if (it.sync?.localPath) return onSync(c)
-    try {
-      const r = await api.post<{ queued: number }>('/api/downloads', {
-        serverId: c.serverId,
-        remotePath: c.path,
-        localPath: it.plexFolder ?? '',
-      })
-      qc.invalidateQueries({ queryKey: ['downloads'] })
-      toast({ message: t('discover.queued', { name: it.title, count: r.queued }) })
-    } catch (e) {
-      fail(e)
-    }
-  }
-
   const rematch = async () => {
     let n = 0
     let lastErr: unknown
@@ -514,7 +522,7 @@ function SugItemRow({
   const plusOne = async () => {
     if (stepping) return
     setStepping(true)
-    const progress = (it.progress ?? 0) + 1
+    const progress = Math.min((it.progress ?? 0) + 1, it.media.episodes > 0 ? it.media.episodes : Infinity)
     try {
       await api.post('/api/anilist/progress', { mediaId: it.media.id, progress })
       const bump = (l: SuggestionsResponse['watchlist']) =>
@@ -539,13 +547,16 @@ function SugItemRow({
   }
 
   const menu = [
-    ...(it.status && canStep ? [{ key: 'plus', label: t('suggestions.plusOne'), onClick: () => void plusOne() }] : []),
+    ...(it.status && canStep && !(it.media.episodes > 0 && (it.progress ?? 0) >= it.media.episodes)
+      ? [{ key: 'plus', label: t('suggestions.plusOne'), onClick: () => void plusOne() }]
+      : []),
     ...(c0 ? [{ key: 'rematch', label: t('suggestions.rematch'), onClick: () => void rematch() }] : []),
-    ...(c0
+    // with several copies each one has its own link in the list
+    ...(c0 && it.candidates.length === 1
       ? [
           {
             key: 'open',
-            label: t('plex.openBrowser'),
+            label: t('discover.openFiles'),
             onClick: () => navigate(`/files?server=${c0.serverId}&path=${encodeURIComponent(c0.path)}`),
           },
         ]
@@ -633,12 +644,12 @@ function SugItemRow({
               </span>
               <span>{c.serverName}</span>
               <TextLink onClick={() => onWatch(c)}>{t('discover.autoSync')}</TextLink>
-              <TextLink onClick={() => void once(c)}>{t('discover.once')}</TextLink>
+              <TextLink onClick={() => onSync(c)}>{t('discover.once')}</TextLink>
               <TextLink
                 tone="accent-2"
                 onClick={() => navigate(`/files?server=${c.serverId}&path=${encodeURIComponent(c.path)}`)}
               >
-                {t('plex.openBrowser')}
+                {t('discover.openFiles')}
               </TextLink>
             </li>
           ))}
@@ -655,7 +666,7 @@ function SugItemRow({
             <Button size="sm" variant="primary" onClick={() => onWatch(c0)}>
               {t('discover.autoSync')}
             </Button>
-            <Button size="sm" onClick={() => void once(c0)}>
+            <Button size="sm" onClick={() => onSync(c0)}>
               {t('discover.once')}
             </Button>
           </>
@@ -781,7 +792,6 @@ function UpgradeAxes() {
   return (
     <details className="dc-axes">
       <summary>{t('discover.axesTitle')}</summary>
-      <p className="dc-axes-hint">{t('suggestions.upgradeOrderHint')}</p>
       <ol className="axes">
         {order.map((k, i) => {
           const name = t(`discover.axis.${k}`)
@@ -821,7 +831,6 @@ export function UpgradesSection() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const toast = useToast()
-  const fail = useFailToast()
   const { data, isLoading, isError, refetch } = useSuggestions()
   const { data: dims } = usePersistedQuery<UpgradeDims>('upgrade-dims', () => api.get('/api/auth/upgrade-dims'))
   const [sync, setSync] = useState<SyncRequest | null>(null)
@@ -838,24 +847,7 @@ export function UpgradesSection() {
     ...r,
     initial: applyDefaults(r.initial, suggestionKind(u.category), defaults),
   })
-  const load = async (r: SyncRequest, u: UpgradeSuggestion, replaceOld: boolean) => {
-    try {
-      const res = await api.post<SyncResult>('/api/downloads/sync', {
-        serverId: r.serverId,
-        ...withDefaults(r, u).initial,
-        replaceOld,
-      })
-      const why = syncOutcome(res, t)
-      if (why) {
-        toast({ message: why })
-        return
-      }
-      qc.invalidateQueries({ queryKey: ['downloads'] })
-      toast({ message: t(replaceOld ? 'discover.upgradeRunsTrash' : 'discover.upgradeRuns', { name: u.title }) })
-    } catch (e) {
-      fail(e)
-    }
-  }
+  const load = useUpgradeLoad()
 
   return (
     <div ref={list}>
@@ -981,14 +973,13 @@ export function DuplicatesSection() {
         {isError && <LoadFailed stale onRetry={() => void refetch()} />}
         <EmptyNote
           title={t('discover.empty.duplicates')}
-          sub={data?.builtAt ? asOfLine(data.builtAt * 1000, now, i18n.language, t) : t('discover.recheck')}
+          sub={data?.builtAt ? asOfLine(data.builtAt * 1000, now, i18n.language, t) : undefined}
         />
       </div>
     )
   return (
     <div ref={list}>
       {isError && <LoadFailed stale onRetry={() => void refetch()} />}
-      {user?.isAdmin && <p className="dc-axes-hint">{t('suggestions.dupTrashHint')}</p>}
       <Rows>
         {items.map((d) => (
           <SugRow

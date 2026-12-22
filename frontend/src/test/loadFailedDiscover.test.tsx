@@ -41,7 +41,7 @@ function renderIn(ui: React.ReactNode) {
 }
 
 const sections: [string, React.ReactNode, string][] = [
-  ['suggestions bucket', <BucketSection key="b" bucket="recommended" />, 'suggestions.empty'],
+  ['suggestions bucket', <BucketSection key="b" bucket="recommended" />, 'discover.empty.recommended'],
   ['upgrades', <UpgradesSection key="u" />, 'suggestions.noUpgrades'],
   ['duplicates', <DuplicatesSection key="d" />, 'discover.empty.duplicates'],
   ['ignored', <IgnoredSection key="i" />, 'discover.empty.ignored'],

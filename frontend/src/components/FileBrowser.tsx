@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, BookOpen, Check, FolderPlus, Music, Pencil, Play } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpen, Check, FolderPlus, Music, Pencil, Play, X } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Button, IconButton, Input } from 'fluid-lycoris'
@@ -86,7 +86,9 @@ export function PathCrumbs({
 
   if (editing && fetchPath && queryKey) {
     const open = (p: string) => {
-      onNavigate(p.replace(/^\//, ''))
+      const next = p.replace(/^\//, '')
+      // the field still holds the path it opened with: nothing to go to
+      if (next.replace(/\/+$/, '') !== path.replace(/^\/|\/+$/g, '')) onNavigate(next)
       setEditing(false)
     }
     return (
@@ -107,6 +109,15 @@ export function PathCrumbs({
         <Button type="button" onClick={() => open(draft)}>
           {t('files.openPath')}
         </Button>
+        {/* a phone has no Escape */}
+        <IconButton
+          type="button"
+          aria-label={t('common.cancel')}
+          title={t('common.cancel')}
+          onClick={() => setEditing(false)}
+        >
+          <X aria-hidden size={18} />
+        </IconButton>
       </div>
     )
   }
@@ -395,14 +406,16 @@ export function FileBrowser({
             ) : (
               <>
                 <b>{leafDir.name}</b>
-                <button
-                  type="button"
-                  className="t-link t-link--2"
-                  aria-label={t('remote.selectItem', { name: leafDir.name })}
-                  onClick={() => onSelect!(leafDir)}
-                >
-                  {t('files.pick')}
-                </button>
+                {selected !== leafDir.path && (
+                  <button
+                    type="button"
+                    className="t-link t-link--2"
+                    aria-label={t('remote.selectItem', { name: leafDir.name })}
+                    onClick={() => onSelect!(leafDir)}
+                  >
+                    {t('files.pick')}
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -486,7 +499,7 @@ export function FileBrowser({
                       <span className="ws-cl-size">{!e.isDir && fmtBytes(e.size)}</span>
                     </>
                   )}
-                  {selectable && e.isDir && !selecting ? (
+                  {selectable && e.isDir && !selecting && selected !== e.path ? (
                     <button
                       type="button"
                       className="ws-cl-pick"

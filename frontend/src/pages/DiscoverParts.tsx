@@ -2,11 +2,14 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Button, enterPage } from 'fluid-lycoris'
-import { api } from '../api'
+import { Button, Help, enterPage } from 'fluid-lycoris'
+import { api, syncOutcome, type SyncResult, type UpgradeSuggestion } from '../api'
+import type { SyncRequest } from '../components/UpgradeCard'
+import { applyDefaults, suggestionKind, useWatchDefaults } from '../components/watchDefaults'
 import { useToast, useFailToast } from '../components/toast'
 import { CoverImg } from '../components/SmartImg'
 import type { ImgSet } from '../images'
+import PageActions from '../components/PageActions'
 import { DISCOVER_BASE, type DiscoverSection } from '../discoverRoutes'
 
 // The parts every Entdecken section is built from: the sections menu, the
@@ -67,7 +70,13 @@ export function DiscoverNav({
         ),
         // the overview is /discover itself: current only there, not under it
         ...g.items.map((i) => (
-          <NavLink key={i.id} to={i.to ? `${DISCOVER_BASE}/${i.to}` : DISCOVER_BASE} end={!i.to} replace>
+          <NavLink
+            key={i.id}
+            to={i.to ? `${DISCOVER_BASE}/${i.to}` : DISCOVER_BASE}
+            end={!i.to}
+            replace
+            className={i.id === 'hub' ? 'dc-nav-hub' : undefined}
+          >
             <span>{i.label}</span>
             {i.count != null && <span className="dc-count">{i.count.toLocaleString(i18n.language)}</span>}
           </NavLink>
@@ -77,17 +86,20 @@ export function DiscoverNav({
   )
 }
 
-/** A section's head: the title (wiped in on entry, the text only) and a quiet line under it. */
-export function DiscoverHead({ title, sub, action }: { title: ReactNode; sub?: ReactNode; action?: ReactNode }) {
+/**
+ * A section's head. The shell's title row already names the section, so the
+ * heading is for the outline only; what the section is for sits behind a ?
+ * beside that title.
+ */
+export function DiscoverHead({ title, help }: { title: string; help?: ReactNode }) {
   return (
     <div className="dc-head">
-      <div className="dc-head-row">
-        <h2>
-          <span className="t-wipe">{title}</span>
-        </h2>
-        {action}
-      </div>
-      {sub && <p>{sub}</p>}
+      <h2 className="sr-only">{title}</h2>
+      {help && (
+        <PageActions>
+          <Help about={title}>{help}</Help>
+        </PageActions>
+      )}
     </div>
   )
 }
@@ -116,7 +128,7 @@ export function LoadFailed({ stale, onRetry }: { stale?: boolean; onRetry: () =>
   )
   if (stale)
     return (
-      <p className="dc-axes-hint flex flex-wrap items-center gap-2" role="status">
+      <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-t-muted" role="status">
         {t('discover.loadStale')} {retry}
       </p>
     )
@@ -308,4 +320,31 @@ export function useLateRise(ref: { current: HTMLElement | null }, ready: boolean
       clearTimeout(id)
     }
   }, [ref, ready])
+}
+
+/** Loading an upgrade at once, the same way from the Upgrades list and from the assistant. */
+export function useUpgradeLoad() {
+  const { t } = useTranslation()
+  const { data: defaults } = useWatchDefaults()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const fail = useFailToast()
+  return async (r: SyncRequest, u: UpgradeSuggestion, replaceOld: boolean) => {
+    try {
+      const res = await api.post<SyncResult>('/api/downloads/sync', {
+        serverId: r.serverId,
+        ...applyDefaults(r.initial, suggestionKind(u.category), defaults),
+        replaceOld,
+      })
+      const why = syncOutcome(res, t)
+      if (why) {
+        toast({ message: why })
+        return
+      }
+      qc.invalidateQueries({ queryKey: ['downloads'] })
+      toast({ message: t(replaceOld ? 'discover.upgradeRunsTrash' : 'discover.upgradeRuns', { name: u.title }) })
+    } catch (e) {
+      fail(e)
+    }
+  }
 }

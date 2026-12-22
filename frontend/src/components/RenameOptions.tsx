@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ExternalLink, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, Button, Help, Input, Select, Switch } from 'fluid-lycoris'
@@ -63,8 +63,12 @@ const SEASON_FOLDER = /(?:season|staffel|saison|temporada|stagione)\s*\d+|^s\d{1
 export const isSeasonFolder = (name: string) => SEASON_FOLDER.test(name)
 
 /** A plain text behind the question mark (see Help). */
-export function Hint({ text }: { text: string }) {
-  return <Help className="ml-1">{text}</Help>
+export function Hint({ text, about }: { text: string; about?: string }) {
+  return (
+    <Help className="ml-1" about={about}>
+      {text}
+    </Help>
+  )
 }
 
 // SeriesPicker is an inline title search for binding the rename series when the
@@ -182,6 +186,7 @@ export function TitleSearch({ value, onChange }: { value: string; onChange: (v: 
   const [open, setOpen] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
   const seq = useRef(0) // drop out-of-order responses while typing
+  const id = useId()
 
   const search = async (q: string) => {
     onChange(q)
@@ -215,18 +220,20 @@ export function TitleSearch({ value, onChange }: { value: string; onChange: (v: 
       }}
       onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
     >
-      <label>
-        {t('rename.titleOverride')}
-        <Input
-          kind="search"
-          type="text"
-          className="mt-1"
-          value={value}
-          placeholder={t('rename.titlePlaceholder')}
-          aria-expanded={open}
-          onChange={(e) => search(e.target.value)}
-        />
-      </label>
+      <div className="t-help-cap">
+        <label htmlFor={id}>{t('rename.titleOverride')}</label>
+        <Hint text={t('rename.titleOverrideHint')} about={t('rename.titleOverride')} />
+      </div>
+      <Input
+        id={id}
+        kind="search"
+        type="text"
+        className="mt-1"
+        value={value}
+        placeholder={t('rename.titlePlaceholder')}
+        aria-expanded={open}
+        onChange={(e) => search(e.target.value)}
+      />
       {open && results.length > 0 && (
         <ul className="t-pop absolute left-0 right-0 top-full z-50 max-h-48 overflow-y-auto rounded-lg border border-border-subtle bg-bg-card shadow-lg">
           {results.map((m) => (
@@ -259,9 +266,9 @@ export function FromEpisodeField({
   const { t } = useTranslation()
   return (
     <div>
-      <div className="mb-1 w-fit text-xs text-t-muted">
+      <div className="t-help-cap mb-1 w-fit text-xs text-t-muted">
         <label htmlFor={`${idPrefix}-fromep`}>{t('watch.fromEpisode')}</label>
-        <Hint text={t('watch.fromEpisodeHint')} />
+        <Hint text={t('watch.fromEpisodeHint')} about={t('watch.fromEpisode')} />
       </div>
       <Input
         id={`${idPrefix}-fromep`}
@@ -331,9 +338,9 @@ export default function RenameOptions({
       {rule.mode === 'template' ? (
         <>
           <div>
-            <div className="mb-1 w-fit text-xs text-t-muted">
+            <div className="t-help-cap mb-1 w-fit text-xs text-t-muted">
               <label htmlFor={`${idPrefix}-template`}>{t('watch.template')}</label>
-              <Hint text={`${t('watch.templateHint')} ${t('watch.templatePadHint')}`} />
+              <Hint text={`${t('watch.templatePadHint')} ${t('watch.templateHint')}`} about={t('watch.template')} />
             </div>
             <Input
               id={`${idPrefix}-template`}
@@ -344,7 +351,7 @@ export default function RenameOptions({
               onChange={(e) => onChange({ template: e.target.value })}
             />
           </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {PRESETS.map((p) => (
               <Button key={p.key} size="sm" onClick={() => onChange(p.patch)}>
                 {t(p.key)}
@@ -352,9 +359,13 @@ export default function RenameOptions({
             ))}
           </div>
           <div className={ROW_GRID}>
-            <label className="text-xs text-t-muted">
-              {t('rename.separator')}
+            <div className="text-xs text-t-muted">
+              <div className="t-help-cap">
+                <label htmlFor={`${idPrefix}-sep`}>{t('rename.separator')}</label>
+                <Hint text={t('rename.separatorHint')} about={t('rename.separator')} />
+              </div>
               <Select
+                id={`${idPrefix}-sep`}
                 wrapperClassName="mt-1"
                 value={rule.separator}
                 onChange={(e) => onChange({ separator: e.target.value })}
@@ -364,7 +375,7 @@ export default function RenameOptions({
                 <option value=".">{t('rename.sepDot')}</option>
                 <option value="-">{t('rename.sepDash')}</option>
               </Select>
-            </label>
+            </div>
             <TitleSearch value={rule.titleOverride} onChange={(v) => onChange({ titleOverride: v })} />
           </div>
         </>
@@ -397,11 +408,10 @@ export default function RenameOptions({
 
       {rule.mode === 'template' && (
         <div className="space-y-4 border-t border-border-subtle pt-4">
-          <Badge className="block">{t('watch.sectionApiRename')}</Badge>
           {/* localized provider title as {title} - independent of aired mapping */}
           <div className="text-xs text-t-muted">
             <label htmlFor={`${idPrefix}-titlelang`}>{t('watch.renameTitleLang')}</label>
-            <Hint text={t('watch.titleLangHint')} />
+            <Hint text={t('watch.titleLangHint')} about={t('watch.renameTitleLang')} />
             <Select
               id={`${idPrefix}-titlelang`}
               wrapperClassName="mt-1 sm:max-w-xs"

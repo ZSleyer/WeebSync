@@ -38,10 +38,10 @@ import ActionSheet from '../components/ActionSheet'
 import Press from '../components/Press'
 import PickerBack from '../components/PickerBack'
 import {
-  Badge,
   Button,
   Dialog,
   EmptyState,
+  Help,
   IconButton,
   Menu,
   MenuItem,
@@ -221,6 +221,7 @@ export default function Files() {
   const setSelection = (entry: Entry | null, at = place) => setPicked(entry && { entry, place: at })
   // a finger held on a row: its actions as a sheet
   const [sheet, setSheet] = useState<Entry | null>(null)
+  const [sheetSkip, setSheetSkip] = useState<string[]>([])
   const [error, setError] = useState('')
   // the dialogs carry their own entry: a catalog card acts on itself without
   // going through the selection, which would pop the action bar open as a
@@ -498,11 +499,13 @@ export default function Files() {
         await api.del('/api/browse/local', { path: p, recursive: true })
         done++
       } catch (err) {
-        setError(err instanceof Error ? err.message : t('app.error'))
+        const why = err instanceof Error ? err.message : t('app.error')
+        setError(`${p.split('/').pop()}: ${why}`)
         break
       }
     }
-    setChecked(new Set())
+    // what was not deleted stays ticked, so a retry is one tap
+    setChecked(new Set(paths.slice(done)))
     refreshLocal()
     if (done > 0) toast({ message: t('files.deletedMany', { count: done }) })
   }
@@ -653,7 +656,12 @@ export default function Files() {
   const bookmarks = useBookmarks()
   const here = <BookmarkToggle here={{ source, path }} store={bookmarks} />
   // the phone's bar for a picked entry: up to two actions, the rest in the sheet
-  const barActions = selection ? actionsOf(selection).filter((a) => a.key !== 'copy') : []
+  // the primary one first: the phone's bar keeps only the first button visible
+  const barActions = selection
+    ? actionsOf(selection)
+        .filter((a) => a.key !== 'copy')
+        .sort((a, b) => Number(!!b.primary) - Number(!!a.primary))
+    : []
   const barMain = barActions.slice(0, 2)
 
   return (
@@ -805,6 +813,7 @@ export default function Files() {
                 onContextSelect={(e) => setSelection(e)}
                 onLongPress={(e) => {
                   setSelection(e)
+                  setSheetSkip([])
                   setSheet(e)
                 }}
               />
@@ -853,14 +862,18 @@ export default function Files() {
                   <FileIcon isDir={selection.isDir} name={selection.name} />
                 </span>
                 <strong title={selection.path}>{selection.name}</strong>
-                {barMain.map((a) => actionButton(a))}
                 <IconButton
                   aria-label={t('catalog.more')}
                   title={t('catalog.more')}
-                  onClick={() => setSheet(selection)}
+                  onClick={() => {
+                    // the sheet holds the rest: what the bar shows is not offered twice
+                    setSheetSkip(barMain.map((a) => a.key))
+                    setSheet(selection)
+                  }}
                 >
                   <MoreHorizontal aria-hidden size={20} />
                 </IconButton>
+                <div className="ws-cl-btns">{barMain.map((a) => actionButton(a))}</div>
               </div>
             )}
           </section>
@@ -883,14 +896,6 @@ export default function Files() {
               <X aria-hidden size={20} />
               <span>{t('files.checkedCount', { count: checked.size })}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => goTo(`/rename?path=${encodeURIComponent(path)}`)}
-              aria-label={t('local.renameEpisodes')}
-            >
-              <PenLine aria-hidden size={20} />
-              <span>{t('local.rename')}</span>
-            </button>
             <button type="button" className="ws-sel-danger" onClick={() => void removeChecked()}>
               <Trash2 aria-hidden size={20} />
               <span>{t('local.delete')}</span>
@@ -903,7 +908,7 @@ export default function Files() {
         <ActionSheet
           title={sheet.name}
           actions={actionsOf(sheet)
-            .filter((x) => !x.disabled)
+            .filter((x) => !x.disabled && !sheetSkip.includes(x.key))
             .map((x) => ({
               key: x.key,
               label: x.label,
@@ -1085,7 +1090,14 @@ function SearchResults({
           )
         })}
       </ul>
-      {data && <p className="mt-2.5 text-sm text-t-muted">{t('remote.indexCount', { count: data.indexed })}</p>}
+      {data && data.results.length > 0 && (
+        <p className="t-help-cap mt-2.5 text-sm text-t-muted">
+          {t('remote.indexCount', { count: data.indexed })}
+          <Help className="ml-1" about={t('remote.indexCount', { count: data.indexed })}>
+            {t('remote.indexBuilding')}
+          </Help>
+        </p>
+      )}
     </div>
   )
 }
@@ -1169,7 +1181,6 @@ export function CatalogGrid({
   const scopeMore = (close: () => void) =>
     path || (whyHere && data?.scope) ? (
       <div className="ws-scope-more">
-        {detectedMark && <p className="text-xs text-t-muted">{t('remote.detectedHint')}</p>}
         {path && canCurate && <ScopeRuleLine serverId={serverId} path={path} kindLabel={scopeLabel} />}
         {whyHere && data?.scope !== '' && (
           <button
@@ -1394,7 +1405,7 @@ export function CatalogGrid({
                 },
               ]
             : []),
-          ...whyAction,
+          // an unmatched folder's row carries "Warum?" itself
           ...(cardActions?.(it.entry) ?? []),
         ]
   }
@@ -1662,12 +1673,18 @@ export function CatalogGrid({
               more={scopeMore}
             />
           )}
-          {canCurate && detectedMark && <span className="ws-chip-note">{t('remote.detected')}</span>}
+          {canCurate && detectedMark && (
+            <span className="inline-flex items-center">
+              <span className="ws-chip-note">{t('remote.detected')}</span>
+              <Help className="ml-1" about={t('remote.detected')}>
+                {t('remote.detectedHint')}
+              </Help>
+            </span>
+          )}
           <CatalogActions
             canRematch={canCurate && data?.scope !== '' && pendingCount === 0 && items.length > 0}
             noMatchCount={noMatchCount}
             onRematch={triggerRematch}
-            onClearScope={canCurate && data && data.scope !== '' ? () => setScope('') : undefined}
             pin={pin}
           />
         </div>
@@ -1757,12 +1774,7 @@ export function CatalogGrid({
                         </button>
                       )
                     }
-                    sub={
-                      <>
-                        {t('catalog.noMatchSub')}
-                        {canCurate && <MatchHint serverId={serverId} item={it} variant="row" />}
-                      </>
-                    }
+                    sub={canCurate && <MatchHint serverId={serverId} item={it} variant="row" />}
                     trailing={
                       <span className="flex shrink-0 items-center">
                         <RowAction tone="accent-2" onClick={() => setWhy(it)}>
@@ -1828,11 +1840,6 @@ export function CatalogGrid({
             )
           })}
         </div>
-        {items.length > 0 && (
-          <p className="ws-cat-foot">
-            {t('catalog.footFolders', { count: items.length })}, {t('catalog.footSeries', { count: seriesCount })}
-          </p>
-        )}
         {sheet && (
           <ActionSheet
             title={mediaTitle(sheet.media, sheet.items[0].entry.name)}
@@ -1850,10 +1857,11 @@ export function CatalogGrid({
           // the source chip's sheet: what the folder is matched against, the
           // rule that marks folders like it, and why a title matched
           <Dialog sheet width="max-w-sm" aria-labelledby="cat-scope-h" onClose={() => setScopeSheet(false)}>
-            <header className="px-5 pt-4 pb-1">
+            <header className="flex items-center gap-1 px-5 pt-4 pb-1">
               <h2 id="cat-scope-h" className="font-display text-lg font-semibold">
                 {t('remote.scopeAs')}
               </h2>
+              <Help about={t('remote.scopeAs')}>{t('remote.scopeSaved')}</Help>
             </header>
             <div role="group" aria-labelledby="cat-scope-h" className="ws-scope-opts px-4">
               {scopeOptions.map((o) => (
@@ -2024,27 +2032,24 @@ function ScopeChip({
 }
 
 // CatalogActions holds what a catalog folder can have done to it: pull the
-// automatic matches again, and forget the source this folder was marked with.
+// automatic matches again, and keep the folder a catalog folder.
 // Behind an overflow button, because none of it is part of looking at the
 // cards - the row above stayed readable only as long as it was two chips.
 function CatalogActions({
   canRematch,
   noMatchCount,
   onRematch,
-  onClearScope,
   pin,
 }: {
   canRematch: boolean
   noMatchCount: number
   onRematch: (all: boolean) => void
-  /** absent while the folder carries no source mark */
-  onClearScope?: () => void
   /** phone: keep the folder a catalog folder, the desktop's pin button */
   pin?: { on: boolean; toggle: () => void }
 }) {
   const { t } = useTranslation()
   const { open, setOpen, ref, anchor, anchorStyle } = useMenu()
-  if (!canRematch && !onClearScope && !pin) return null
+  if (!canRematch && !pin) return null
   return (
     <div className="relative" ref={ref} style={anchorStyle}>
       <IconButton
@@ -2072,7 +2077,7 @@ function CatalogActions({
                 <Pin aria-hidden size={16} className="mr-2 inline" fill={pin.on ? 'currentColor' : 'none'} />
                 {t('remote.catalogPersist')}
               </MenuItem>
-              {(canRematch || onClearScope) && <li role="separator" className="my-1 border-t border-border-subtle" />}
+              {canRematch && <li role="separator" className="my-1 border-t border-border-subtle" />}
             </>
           )}
           {canRematch && noMatchCount > 0 && (
@@ -2094,20 +2099,6 @@ function CatalogActions({
             >
               {t('remote.rematchAll')}
             </MenuItem>
-          )}
-          {onClearScope && (
-            <>
-              {canRematch && <li role="separator" className="my-1 border-t border-border-subtle" />}
-              <MenuItem
-                title={t('remote.scopeClearHint')}
-                onClick={() => {
-                  setOpen(false)
-                  onClearScope()
-                }}
-              >
-                {t('remote.scopeClear')}
-              </MenuItem>
-            </>
           )}
         </Menu>
       )}
@@ -2296,20 +2287,17 @@ function SyncForm({
         </div>
 
         <section className="space-y-3 border-t border-border-subtle pt-4" aria-label={t('watch.sectionRename')}>
-          <div className="flex items-center justify-between">
-            <Badge tone="accent">{t('watch.sectionRename')}</Badge>
-            <Switch
-              label={t('watch.renameToggle')}
-              labelClassName="text-sm text-t-secondary"
-              checked={renameOn}
-              onChange={(e) => {
-                setRenameOn(e.target.checked)
-                // the default is a placeholder only: left empty, nothing was renamed
-                if (e.target.checked && !rule.template && !rule.pattern)
-                  setRule({ ...rule, mode: 'template', template: DEFAULT_TEMPLATE })
-              }}
-            />
-          </div>
+          <Switch
+            label={t('watch.renameToggle')}
+            labelClassName="text-sm text-t-secondary"
+            checked={renameOn}
+            onChange={(e) => {
+              setRenameOn(e.target.checked)
+              // the default is a placeholder only: left empty, nothing was renamed
+              if (e.target.checked && !rule.template && !rule.pattern)
+                setRule({ ...rule, mode: 'template', template: DEFAULT_TEMPLATE })
+            }}
+          />
           {renameOn && (
             <RenameOptions
               rule={rule}
@@ -2324,7 +2312,9 @@ function SyncForm({
           )}
         </section>
 
-        {pairs && <RenamePreview pairs={pairs} sizes={sizes} target={targetEntries} busy={previewBusy} />}
+        {pairs && pairs.length > 0 && (
+          <RenamePreview pairs={pairs} sizes={sizes} target={targetEntries} busy={previewBusy} />
+        )}
       </div>
 
       <footer className="flex justify-end gap-2 border-t border-border-subtle px-5 py-3">
@@ -2396,7 +2386,8 @@ function CatalogVersions({
             >
               {it.entry.name}
             </span>
-            <Button size="sm" variant="primary" className="shrink-0" onClick={() => onSelect(it.entry)}>
+            {/* the way from a bundled card to the folder's own actions (play, copy path, rename) */}
+            <Button size="sm" className="shrink-0" onClick={() => onSelect(it.entry)}>
               <Check aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />
               {t('remote.select')}
             </Button>
@@ -2416,26 +2407,61 @@ function CatalogVersions({
                 {t('watch.add')}
               </Button>
             )}
-            {onRematch && (
-              <Button size="sm" className="shrink-0" onClick={() => onRematch(it)}>
-                <Replace aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />
-                {t('remote.changeMatch')}
-              </Button>
-            )}
-            {onWhy && it.source && !it.pending && (
-              <Button
-                size="sm"
-                className="shrink-0"
-                aria-label={`${t('explain.whyMatch')}: ${it.entry.name}`}
-                onClick={() => onWhy(it)}
-              >
-                <CircleHelp aria-hidden size="1em" className="mr-1 inline align-[-0.125em]" />
-                {t('explain.why')}
-              </Button>
-            )}
+            <VersionMore
+              onRematch={onRematch && (() => onRematch(it))}
+              onWhy={onWhy && it.source && !it.pending ? () => onWhy(it) : undefined}
+              name={it.entry.name}
+            />
           </li>
         ))}
       </ul>
     </section>
+  )
+}
+
+// What corrects or explains a version's match, behind one button so a row
+// keeps to the actions that do something with the folder.
+function VersionMore({ onRematch, onWhy, name }: { onRematch?: () => void; onWhy?: () => void; name: string }) {
+  const { t } = useTranslation()
+  const { open, setOpen, ref, anchor, anchorStyle } = useMenu()
+  if (!onRematch && !onWhy) return null
+  return (
+    <div className="relative shrink-0" ref={ref} style={anchorStyle}>
+      <IconButton
+        aria-label={t('catalog.moreFor', { name })}
+        title={t('catalog.more')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <MoreHorizontal aria-hidden size="1.2em" />
+      </IconButton>
+      {open && (
+        <Menu kind="menu" anchor={anchor} aria-label={t('catalog.moreFor', { name })}>
+          {onRematch && (
+            <MenuItem
+              onClick={() => {
+                setOpen(false)
+                onRematch()
+              }}
+            >
+              <Replace aria-hidden size={16} className="mr-2 inline" />
+              {t('remote.changeMatch')}
+            </MenuItem>
+          )}
+          {onWhy && (
+            <MenuItem
+              onClick={() => {
+                setOpen(false)
+                onWhy()
+              }}
+            >
+              <CircleHelp aria-hidden size={16} className="mr-2 inline" />
+              {t('explain.whyMatch')}
+            </MenuItem>
+          )}
+        </Menu>
+      )}
+    </div>
   )
 }

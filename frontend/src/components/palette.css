@@ -98,9 +98,7 @@ dialog.pal-dlg > .pal-body {
 .pal-sub-t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pal-where { flex: none; max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pal-path { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
-/* the Delete hint shows on the lit recent row of a pointer that hovers; the
-   X forgets on a touch screen, which has no Delete key */
-.pal-hint { display: none; flex: none; }
+/* the X forgets on a touch screen, which has no Delete key */
 .pal-forget {
   display: grid;
   flex: none;
@@ -115,7 +113,6 @@ dialog.pal-dlg > .pal-body {
 }
 @media (hover: hover) and (pointer: fine) {
   .pal-forget { display: none; }
-  .pal-row[aria-selected="true"] .pal-hint { display: inline-block; }
 }
 .pal-status { margin: 0; padding: 0.5rem; font-size: 0.8125rem; color: var(--fg-3); }
 .pal-none { display: flex; align-items: center; gap: 0.5rem; margin: 0; padding: 1.5rem 0.5rem; color: var(--fg-3); }
