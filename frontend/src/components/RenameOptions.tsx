@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, X } from 'lucide-react'
-import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Badge, Button, Input, Select, Switch, useCloseWatcher } from 'fluid-lycoris'
+import { Badge, Button, Help, Input, Select, Switch } from 'fluid-lycoris'
 import { api, type Media } from '../api'
 
 // Every two-column row of the watch dialog - here and in WatchDialog itself -
@@ -63,75 +62,9 @@ export const PRESETS = [
 const SEASON_FOLDER = /(?:season|staffel|saison|temporada|stagione)\s*\d+|^s\d{1,2}$|special/i
 export const isSeasonFolder = (name: string) => SEASON_FOLDER.test(name)
 
-// Hint renders a small "?" icon with a hover tooltip. The tooltip is portalled
-// to the body with fixed positioning so the scroll container's overflow can't
-// clip it and it never expands the scrollable area; it flips above the icon
-// near the bottom edge and is clamped horizontally to stay on screen.
+/** A plain text behind the question mark (see Help). */
 export function Hint({ text }: { text: string }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  const [pos, setPos] = useState<{ top: number; left: number; container: Element } | null>(null)
-  // a tap on the ? shows it on focus; the back gesture puts it away
-  useCloseWatcher(() => setPos(null), !!pos)
-  // the pointer may cross the gap onto the tooltip without closing it (1.4.13)
-  const timer = useRef<number>(0)
-  const later = () => {
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setPos(null), 150)
-  }
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  const show = () => {
-    window.clearTimeout(timer.current)
-    const r = ref.current?.getBoundingClientRect()
-    if (!r) return
-    // portal into the <dialog> (its top layer sits above everything); body
-    // would render behind the modal backdrop
-    const container = ref.current?.closest('dialog') ?? document.body
-    const w = Math.min(256, window.innerWidth * 0.7)
-    const tipH = 96
-    let top = r.bottom + 4
-    if (top + tipH > window.innerHeight) top = Math.max(4, r.top - tipH - 4)
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8))
-    setPos({ top, left, container })
-  }
-  return (
-    // one line tall and one icon wide whatever the button measures: its tap target
-    // overflows centred, so a caption carrying a hint is no taller than one without
-    <span ref={ref} className="relative ml-1 inline-flex h-[1lh] w-4 items-center justify-center align-top">
-      <button
-        type="button"
-        className="group/hint t-iconbtn align-middle focus-visible:outline-1 focus-visible:outline-accent"
-        aria-label={text}
-        onMouseEnter={show}
-        onMouseLeave={later}
-        onFocus={show}
-        onBlur={() => setPos(null)}
-        onKeyDown={(e) => e.key === 'Escape' && setPos(null)}
-        onClick={(e) => e.preventDefault()}
-      >
-        <span
-          aria-hidden="true"
-          className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-border-subtle text-ctl-xs leading-none text-t-secondary group-hover/hint:border-accent group-hover/hint:text-accent"
-        >
-          ?
-        </span>
-      </button>
-      {pos &&
-        createPortal(
-          <span
-            role="tooltip"
-            style={{ position: 'fixed', top: pos.top, left: pos.left, width: 'min(256px, 70vw)' }}
-            // keep the trigger focused while the text is clicked or selected
-            onMouseDown={(e) => e.preventDefault()}
-            onMouseEnter={() => window.clearTimeout(timer.current)}
-            onMouseLeave={later}
-            className="z-100 rounded-md border border-border-subtle bg-bg-primary p-2 text-ctl-sm font-normal normal-case leading-snug tracking-normal text-t-secondary shadow-lg"
-          >
-            {text}
-          </span>,
-          pos.container,
-        )}
-    </span>
-  )
+  return <Help className="ml-1">{text}</Help>
 }
 
 // SeriesPicker is an inline title search for binding the rename series when the

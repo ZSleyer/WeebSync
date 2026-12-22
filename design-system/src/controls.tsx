@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
+import { Help } from './help'
 
 const cx = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
 
@@ -26,10 +27,14 @@ export function Switch({ label, labelClassName, className, ...rest }: SwitchProp
 
 export interface SettingsFieldProps {
   label: ReactNode
-  /** the quiet line under the label */
+  /** what the setting means: behind the question mark beside the label */
   hint?: ReactNode
-  /** id of the hint line, for the control's aria-describedby */
+  /** id of the hint, for the control's aria-describedby */
   hintId?: string
+  /** a line that stays in view: a state, a consequence, a format needed while typing */
+  note?: ReactNode
+  /** id of the note, for the control's aria-describedby */
+  noteId?: string
   /** the id of the control, so the label names it */
   htmlFor?: string
   /** beside the label: an ENV chip, a status */
@@ -44,20 +49,25 @@ export interface SettingsFieldProps {
 }
 
 /**
- * One setting: its label, an optional chip beside it, a quiet hint, and the
- * control. A row for switches, stacked for fields.
+ * One setting: its label, an optional chip and its explanation behind a
+ * question mark beside it, the control, and a note only where one must show. A row for switches, stacked for fields.
  */
-export function SettingsField({ label, hint, hintId, htmlFor, badge, row, children, className }: SettingsFieldProps) {
+export function SettingsField({ label, hint, hintId, note, noteId, htmlFor, badge, row, children, className }: SettingsFieldProps) {
   return (
     <div className={cx('t-sf', row && 't-sf--row', className)}>
       <div className="t-sf-l">
         {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span>{label}</span>}
+        {hint !== undefined && (
+          <Help id={hintId} about={typeof label === 'string' ? label : undefined}>
+            {hint}
+          </Help>
+        )}
         {badge}
       </div>
       {children}
-      {hint !== undefined && (
-        <p id={hintId} className="t-sf-h">
-          {hint}
+      {note !== undefined && (
+        <p id={noteId} className="t-sf-h">
+          {note}
         </p>
       )}
     </div>

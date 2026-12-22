@@ -1465,6 +1465,71 @@ dialog:not([open])::backdrop { opacity: 0; }
 .t-menu[popover][data-placement="top-start"] { position-area: top span-right; }
 .t-menu[popover][data-placement="top-end"] { position-area: top span-left; }
 
+/* Help: an explanation behind a question mark. The circle is small, the
+   button around it a full 24px target (more under a finger). */
+.t-help { position: relative; display: inline-flex; vertical-align: middle; }
+.t-help-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--fg-3);
+}
+.t-help-btn > span {
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font: 600 0.6875rem/1 var(--f-sans);
+}
+.t-help-btn[aria-expanded="true"] { color: var(--accent); }
+@media (hover: hover) { .t-help-btn:hover { color: var(--fg); } }
+@media (pointer: coarse) { .t-help-btn::before { content: ''; position: absolute; inset: -0.5rem; } }
+.t-help-pop {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 100;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 2rem));
+  padding: 0.75rem 0.875rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  font: 400 0.8125rem/1.5 var(--f-sans);
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--fg-2);
+}
+.t-help-pop[hidden] { display: none; }
+.t-help-pop[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0.25rem 0 0;
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+@supports (position-area: bottom) {
+  .t-help-pop[popover] {
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --help-wide;
+  }
+  /* no side has room for it: across the screen, under the button */
+  @position-try --help-wide {
+    position-area: bottom span-all;
+    justify-self: center;
+  }
+}
+
 /* A disclosure's body eases open where the engine can animate to auto
    (Chromium); elsewhere it still snaps, which is what it did before. */
 details { interpolate-size: allow-keywords; }

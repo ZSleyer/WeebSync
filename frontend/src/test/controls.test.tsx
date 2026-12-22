@@ -52,7 +52,7 @@ describe('SettingsField', () => {
       </SettingsField>,
     )
     expect(screen.getByLabelText('Port')).toHaveAttribute('id', 'port')
-    expect(screen.getByText('Standard 22')).toHaveClass('t-sf-h')
+    expect(screen.getByText('Standard 22')).not.toBeVisible()
     expect(screen.getByText('ENV')).toBeInTheDocument()
   })
 

@@ -1,6 +1,6 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Input, SettingsField, Switch, Textarea } from 'fluid-lycoris'
+import { Button, Help, Input, SettingsField, Switch, Textarea } from 'fluid-lycoris'
 import { useConfirm } from '../../components/confirm'
 import Loading from '../../components/Loading'
 import './settings.css'
@@ -16,8 +16,10 @@ export interface SettingsPanelProps {
   title?: ReactNode
   /** beside the title: a status chip */
   badge?: ReactNode
-  /** the quiet line under the title */
+  /** what the panel is for: behind the question mark beside the title */
   desc?: ReactNode
+  /** a line that stays in view under the title: a state, a consequence */
+  note?: ReactNode
   /** a deep link target (#id) */
   id?: string
   /** an irreversible action: the title in the error colour */
@@ -26,7 +28,7 @@ export interface SettingsPanelProps {
   className?: string
 }
 
-export function SettingsPanel({ title, badge, desc, id, danger, children, className }: SettingsPanelProps) {
+export function SettingsPanel({ title, badge, desc, note, id, danger, children, className }: SettingsPanelProps) {
   const hid = useId()
   return (
     <section
@@ -35,12 +37,15 @@ export function SettingsPanel({ title, badge, desc, id, danger, children, classN
       aria-labelledby={title !== undefined ? hid : undefined}
     >
       {title !== undefined && (
-        <h3 id={hid}>
-          {title}
-          {badge}
-        </h3>
+        <div className="set-p-h">
+          <h3 id={hid}>
+            {title}
+            {badge}
+          </h3>
+          {desc !== undefined && <Help about={typeof title === 'string' ? title : undefined}>{desc}</Help>}
+        </div>
       )}
-      {desc !== undefined && <p className="set-desc">{desc}</p>}
+      {note !== undefined && <p className="set-desc">{note}</p>}
       {children}
     </section>
   )
@@ -72,7 +77,10 @@ const describedBy = (...ids: (string | false | undefined)[]) => ids.filter(Boole
 
 interface FieldBase {
   label: ReactNode
+  /** what the setting means, behind the question mark */
   hint?: ReactNode
+  /** a line that stays in view under the field */
+  note?: ReactNode
   /** the value comes from an environment variable: read only, ENV chip */
   env?: boolean
   /** what is wrong with the stored or refused value */
@@ -93,6 +101,7 @@ export interface TextSettingProps
 export function TextSetting({
   label,
   hint,
+  note,
   env,
   issue,
   className,
@@ -109,6 +118,8 @@ export function TextSetting({
       htmlFor={id}
       hint={hint}
       hintId={id + 'h'}
+      note={note}
+      noteId={id + 'n'}
       badge={<EnvChip show={!!env} />}
       className={className}
     >
@@ -118,7 +129,11 @@ export function TextSetting({
         value={value}
         readOnly={env || input.readOnly}
         aria-invalid={issue ? true : undefined}
-        aria-describedby={describedBy(hint !== undefined && id + 'h', issue && id + 'i')}
+        aria-describedby={describedBy(
+          hint !== undefined && id + 'h',
+          note !== undefined && id + 'n',
+          issue && id + 'i',
+        )}
         className={cx(mono && 'font-mono', narrow && 'sf-num')}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -138,6 +153,7 @@ export interface ListSettingProps extends FieldBase {
 export function ListSetting({
   label,
   hint,
+  note,
   env,
   issue,
   className,
@@ -160,6 +176,8 @@ export function ListSetting({
         </>
       }
       hintId={id + 'h'}
+      note={note}
+      noteId={id + 'n'}
       badge={<EnvChip show={!!env} />}
       className={className}
     >
@@ -173,7 +191,7 @@ export function ListSetting({
         readOnly={env}
         spellCheck={false}
         aria-invalid={issue ? true : undefined}
-        aria-describedby={describedBy(id + 'h', issue && id + 'i')}
+        aria-describedby={describedBy(id + 'h', note !== undefined && id + 'n', issue && id + 'i')}
         onChange={(e) => onChange(e.target.value)}
       />
       <Issue id={id + 'i'} msg={issue} />
@@ -197,6 +215,7 @@ export interface SecretSettingProps extends FieldBase {
 export function SecretSetting({
   label,
   hint,
+  note,
   env,
   issue,
   className,
@@ -217,6 +236,8 @@ export function SecretSetting({
       htmlFor={id}
       hint={hint}
       hintId={id + 'h'}
+      note={note}
+      noteId={id + 'n'}
       badge={<EnvChip show={!!env} />}
       className={className}
     >
@@ -230,7 +251,12 @@ export function SecretSetting({
           value={value}
           readOnly={env}
           aria-invalid={issue ? true : undefined}
-          aria-describedby={describedBy(id + 's', hint !== undefined && id + 'h', issue && id + 'i')}
+          aria-describedby={describedBy(
+            id + 's',
+            hint !== undefined && id + 'h',
+            note !== undefined && id + 'n',
+            issue && id + 'i',
+          )}
           onChange={(e) => onChange(e.target.value)}
         />
         <span id={id + 's'} className={cx('sec-st', stored && 'ok', removable && 'sr-only')}>
@@ -266,7 +292,17 @@ export interface SwitchSettingProps extends FieldBase {
 }
 
 /** An on/off setting: label and hint at the left, the switch at the right. */
-export function SwitchSetting({ label, hint, env, issue, className, checked, onChange, disabled }: SwitchSettingProps) {
+export function SwitchSetting({
+  label,
+  hint,
+  note,
+  env,
+  issue,
+  className,
+  checked,
+  onChange,
+  disabled,
+}: SwitchSettingProps) {
   const id = useId()
   return (
     <SettingsField
@@ -275,6 +311,8 @@ export function SwitchSetting({ label, hint, env, issue, className, checked, onC
       htmlFor={id}
       hint={hint}
       hintId={id + 'h'}
+      note={note}
+      noteId={id + 'n'}
       badge={<EnvChip show={!!env} />}
       className={className}
     >
@@ -282,7 +320,11 @@ export function SwitchSetting({ label, hint, env, issue, className, checked, onC
         id={id}
         checked={checked}
         disabled={disabled || env}
-        aria-describedby={describedBy(hint !== undefined && id + 'h', issue && id + 'i')}
+        aria-describedby={describedBy(
+          hint !== undefined && id + 'h',
+          note !== undefined && id + 'n',
+          issue && id + 'i',
+        )}
         onChange={(e) => onChange(e.target.checked)}
       />
       <Issue id={id + 'i'} msg={issue} />

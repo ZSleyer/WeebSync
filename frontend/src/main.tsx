@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router/dom'
 import { useTranslation } from 'react-i18next'
-import { CloseLabelContext } from 'fluid-lycoris'
+import { CloseLabelContext, HelpLabelContext } from 'fluid-lycoris'
 import './index.css'
 import './locales'
 import { router } from './App'
@@ -65,11 +65,16 @@ window.addEventListener(
 )
 window.addEventListener('pointerdown', () => setInput('pointer'), { capture: true, passive: true })
 
-// the design system's icon-only close buttons speak the UI language
+// the design system's icon-only buttons speak the UI language
 function CloseLabel({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const label = t('common.close')
-  return <CloseLabelContext.Provider value={label}>{children}</CloseLabelContext.Provider>
+  const help = t('common.help')
+  return (
+    <CloseLabelContext.Provider value={label}>
+      <HelpLabelContext.Provider value={help}>{children}</HelpLabelContext.Provider>
+    </CloseLabelContext.Provider>
+  )
 }
 
 // A session that ended elsewhere (logout in another tab, expiry) shows up as

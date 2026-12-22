@@ -144,6 +144,8 @@ export { useCloseWatcher } from './useCloseWatcher'
 export { SidePanel } from './sidePanel'
 export type { SidePanelProps } from './sidePanel'
 
+export { Help, HelpLabelContext } from './help'
+export type { HelpProps } from './help'
 export { useMenu } from './useMenu'
 export { useReveal } from './useReveal'
 export { SHEET_MQ, useMediaQuery } from './useMediaQuery'

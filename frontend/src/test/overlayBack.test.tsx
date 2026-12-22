@@ -76,13 +76,14 @@ describe('back closes the topmost transient overlay', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('a tooltip held open by focus', () => {
+  it('an open explanation', () => {
     render(<Hint text="Erklärung" />)
-    fireEvent.focus(screen.getByRole('button', { name: 'Erklärung' }))
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Help' })
+    fireEvent.click(button)
+    expect(screen.getByText('Erklärung')).toBeVisible()
     expect(FakeWatcher.stack).toHaveLength(1)
     act(() => FakeWatcher.back())
-    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(screen.getByText('Erklärung')).not.toBeVisible()
   })
 
   it('the latest player menu first, a submenu before the menu it came from', () => {

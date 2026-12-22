@@ -1,6 +1,15 @@
 {
   "errors": {
-    "net": {"refused": "Der Server ist nicht erreichbar, er lehnt die Verbindung ab.", "timeout": "Der Server antwortet nicht rechtzeitig.", "noHost": "Der Servername lässt sich nicht auflösen.", "reset": "Die Verbindung zum Server ist abgebrochen.", "unreachable": "Der Server ist aus diesem Netz nicht erreichbar.", "auth": "Der Server hat die Anmeldung abgelehnt.", "lost": "Die Verbindung zum Server ist verloren gegangen.", "tls": "Das Zertifikat des Servers wird nicht anerkannt."},
+    "net": {
+      "refused": "Der Server ist nicht erreichbar, er lehnt die Verbindung ab.",
+      "timeout": "Der Server antwortet nicht rechtzeitig.",
+      "noHost": "Der Servername lässt sich nicht auflösen.",
+      "reset": "Die Verbindung zum Server ist abgebrochen.",
+      "unreachable": "Der Server ist aus diesem Netz nicht erreichbar.",
+      "auth": "Der Server hat die Anmeldung abgelehnt.",
+      "lost": "Die Verbindung zum Server ist verloren gegangen.",
+      "tls": "Das Zertifikat des Servers wird nicht anerkannt."
+    },
     "invalidCredentials": "E-Mail oder Passwort ist falsch.",
     "deviceCodeUnknown": "Diesen Code gibt es nicht oder er ist abgelaufen. Prüfe ihn am Gerät oder starte das Verbinden dort neu.",
     "setupToken": "Der Setup-Code fehlt oder stimmt nicht. Er steht im Server-Log.",
@@ -48,6 +57,7 @@
     "confirm": "Bestätigen",
     "cancel": "Abbrechen",
     "close": "Schließen",
+    "help": "Erklärung",
     "share": "Teilen",
     "linkCopied": "Link in die Zwischenablage kopiert.",
     "example": "z. B. {{value}}",
@@ -254,23 +264,76 @@
     "unconfigured": "Es ist kein Assistent-Endpoint konfiguriert.",
     "transcript": {
       "error": "Das schlug fehl: {{error}}",
-      "generic": { "start": "Führe {{name}} aus…", "done": "{{name}} fertig." },
-      "my_lists": { "start": "Lese deine AniList-Liste und die {{mediaServer}}-Watchlist…", "done": "{{anilist}} AniList-Einträge, {{plexWatchlist}} auf der {{mediaServer}}-Watchlist." },
-      "suggestions": { "start": "Lese die Vorschläge von WeebSync…", "done": "{{watchlist}} aus deiner Watchlist, {{recommended}} empfohlen, {{trending}} im Trend, {{incomplete}} unvollständig." },
-      "upgrades": { "start": "Vergleiche deine Kopien mit den Servern…", "done": "{{count}} bessere Kopien gefunden: {{names}}" },
-      "seasonal": { "start": "Hole die Season {{season}} {{year}}…", "done": "{{count}} Titel, {{onList}} auf deiner Liste, {{owned}} in der Bibliothek, {{inAutoSync}} im Auto-Sync." },
-      "search_remote": { "start": "Durchsuche die Server nach „{{query}}“…", "done": "{{count}} Ordner gefunden: {{names}}" },
-      "my_watches": { "start": "Lese deine Auto-Syncs…", "done": "{{count}} Auto-Syncs: {{names}}" },
-      "recommend": { "start": "Bereite {{titlesCount}} Titelkarten vor…", "done": "{{shown}} Karten gezeigt.", "doneSkipped": "{{shown}} Karten gezeigt, {{skipped}} übersprungen, weil schon vorhanden: {{skippedNames}}" },
-      "show_upgrades": { "start": "Bereite {{keysCount}} Upgrade-Karten vor…", "done": "{{shown}} Upgrade-Karten gezeigt." },
-      "web_search": { "start": "Sucht im Web…", "done": "Websuche fertig." },
-      "fetch_page": { "start": "Liest eine Seite…", "done": "Seite gelesen." },
-      "propose": { "start": "Prüfe „{{title}}“ ({{kind}}) unter {{remotePath}}…", "done": "Vorschlag angenommen.", "rejected": "Abgelehnt: {{reason}}" },
-      "search_media": { "start": "Suche „{{query}}“ bei den Anbietern…", "done": "{{count}} Treffer: {{names}}" },
-      "library": { "start": "Durchsuche die Bibliothek…", "done": "{{count}} Ordner in der Bibliothek: {{names}}" },
-      "downloads": { "start": "Lese Warteschlange und Verlauf…", "done": "{{count}} Einträge, {{errors}} Fehler, {{active}} laufend." },
-      "airing": { "start": "Lese den Kalender der Auto-Syncs…", "done": "{{count}} Auto-Syncs, {{missing}} mit Lücken, {{behind}} hinter der Ausstrahlung." },
-      "series_seasons": { "start": "Löse die Staffeln auf…", "done": "{{series}}: {{count}} Staffeln, {{local}} lokal, {{remote}} auf den Servern." }
+      "generic": {
+        "start": "Führe {{name}} aus…",
+        "done": "{{name}} fertig."
+      },
+      "my_lists": {
+        "start": "Lese deine AniList-Liste und die {{mediaServer}}-Watchlist…",
+        "done": "{{anilist}} AniList-Einträge, {{plexWatchlist}} auf der {{mediaServer}}-Watchlist."
+      },
+      "suggestions": {
+        "start": "Lese die Vorschläge von WeebSync…",
+        "done": "{{watchlist}} aus deiner Watchlist, {{recommended}} empfohlen, {{trending}} im Trend, {{incomplete}} unvollständig."
+      },
+      "upgrades": {
+        "start": "Vergleiche deine Kopien mit den Servern…",
+        "done": "{{count}} bessere Kopien gefunden: {{names}}"
+      },
+      "seasonal": {
+        "start": "Hole die Season {{season}} {{year}}…",
+        "done": "{{count}} Titel, {{onList}} auf deiner Liste, {{owned}} in der Bibliothek, {{inAutoSync}} im Auto-Sync."
+      },
+      "search_remote": {
+        "start": "Durchsuche die Server nach „{{query}}“…",
+        "done": "{{count}} Ordner gefunden: {{names}}"
+      },
+      "my_watches": {
+        "start": "Lese deine Auto-Syncs…",
+        "done": "{{count}} Auto-Syncs: {{names}}"
+      },
+      "recommend": {
+        "start": "Bereite {{titlesCount}} Titelkarten vor…",
+        "done": "{{shown}} Karten gezeigt.",
+        "doneSkipped": "{{shown}} Karten gezeigt, {{skipped}} übersprungen, weil schon vorhanden: {{skippedNames}}"
+      },
+      "show_upgrades": {
+        "start": "Bereite {{keysCount}} Upgrade-Karten vor…",
+        "done": "{{shown}} Upgrade-Karten gezeigt."
+      },
+      "web_search": {
+        "start": "Sucht im Web…",
+        "done": "Websuche fertig."
+      },
+      "fetch_page": {
+        "start": "Liest eine Seite…",
+        "done": "Seite gelesen."
+      },
+      "propose": {
+        "start": "Prüfe „{{title}}“ ({{kind}}) unter {{remotePath}}…",
+        "done": "Vorschlag angenommen.",
+        "rejected": "Abgelehnt: {{reason}}"
+      },
+      "search_media": {
+        "start": "Suche „{{query}}“ bei den Anbietern…",
+        "done": "{{count}} Treffer: {{names}}"
+      },
+      "library": {
+        "start": "Durchsuche die Bibliothek…",
+        "done": "{{count}} Ordner in der Bibliothek: {{names}}"
+      },
+      "downloads": {
+        "start": "Lese Warteschlange und Verlauf…",
+        "done": "{{count}} Einträge, {{errors}} Fehler, {{active}} laufend."
+      },
+      "airing": {
+        "start": "Lese den Kalender der Auto-Syncs…",
+        "done": "{{count}} Auto-Syncs, {{missing}} mit Lücken, {{behind}} hinter der Ausstrahlung."
+      },
+      "series_seasons": {
+        "start": "Löse die Staffeln auf…",
+        "done": "{{series}}: {{count}} Staffeln, {{local}} lokal, {{remote}} auf den Servern."
+      }
     },
     "unconfiguredAdmin": "Unter Einstellungen → Integrationen einen OpenAI-kompatiblen Endpoint eintragen.",
     "error": "Assistent nicht erreichbar",
@@ -286,7 +349,11 @@
     "steps_one": "Denkprotokoll ({{count}} Schritt)",
     "steps_other": "Denkprotokoll ({{count}} Schritte)",
     "modelDefault": "{{model}} (Standard)",
-    "exampleChips": {"seasonal": "Season", "watch": "Auto-Sync", "upgrade": "Upgrades"},
+    "exampleChips": {
+      "seasonal": "Season",
+      "watch": "Auto-Sync",
+      "upgrade": "Upgrades"
+    },
     "examples": {
       "seasonal": "Was läuft diese Saison, das zu mir passt?",
       "watch": "Leg eine Auto-Sync für eine Serie an, die ich gerade schaue",
@@ -297,7 +364,16 @@
     "createdCount": "{{ok}} angelegt, {{failed}} fehlgeschlagen",
     "target": "Ziel"
   },
-  "upgrade": {"title": "Konto absichern", "passwordTitle": "Neues Passwort nötig", "passwordHint": "Dein Passwort erfüllt die aktuellen Regeln nicht mehr: es ist zu kurz, sehr verbreitet oder aus deiner Adresse gebildet. Lege ein neues fest, dann geht es weiter.", "logout": "Abmelden", "passkeyTitle": "Passkey ersetzen", "passkeyHint": "Dein Passkey „{{name}}“ hat bei der Anmeldung weder PIN noch Fingerabdruck oder Gesicht verlangt. Damit ist er nur ein halber Schutz. Lege mit deinem Passwort einen neuen an, der dich bestätigt; der alte wird dann entfernt. Kann dein Gerät das nicht, entferne den alten und melde dich künftig mit Passwort an.", "passkeyReplace": "Neuen Passkey anlegen", "passkeyRemove": "Alten Passkey entfernen"},
+  "upgrade": {
+    "title": "Konto absichern",
+    "passwordTitle": "Neues Passwort nötig",
+    "passwordHint": "Dein Passwort erfüllt die aktuellen Regeln nicht mehr: es ist zu kurz, sehr verbreitet oder aus deiner Adresse gebildet. Lege ein neues fest, dann geht es weiter.",
+    "logout": "Abmelden",
+    "passkeyTitle": "Passkey ersetzen",
+    "passkeyHint": "Dein Passkey „{{name}}“ hat bei der Anmeldung weder PIN noch Fingerabdruck oder Gesicht verlangt. Damit ist er nur ein halber Schutz. Lege mit deinem Passwort einen neuen an, der dich bestätigt; der alte wird dann entfernt. Kann dein Gerät das nicht, entferne den alten und melde dich künftig mit Passwort an.",
+    "passkeyReplace": "Neuen Passkey anlegen",
+    "passkeyRemove": "Alten Passkey entfernen"
+  },
   "login": {
     "insecure": "Diese Verbindung ist nicht verschlüsselt: Passwort und Sitzung gehen im Klartext übers Netz. Ruf die Seite über https:// auf.",
     "approvalPending": "Ein Admin muss dein Konto noch freischalten, du bekommst dann eine Mail.",
@@ -626,8 +702,13 @@
     "needDetected_other": "{{count}} Ordner automatisch erkannt",
     "needDetectedSub": "WeebSync hat sie selbst markiert. Sieh sie dir an und ändere eine, die nicht stimmt.",
     "needDetectedAct": "Ansehen",
-    "needMediaServer": "Medienserver wählen", "needMediaServerSub": "Plex und Jellyfin sind beide verbunden, aber keiner ist gewählt. Bis dahin ruhen Bibliotheks-Abgleich und Merkliste.", "needMediaServerAct": "Wählen", "needPlex": "Plex mit Anmeldung verbinden",
-    "needFtp": "{{name}} nutzt unverschlüsseltes FTP", "needFtpSub": "Wird nicht mehr unterstützt: auf FTPS umstellen", "needFtpAct": "Umstellen",
+    "needMediaServer": "Medienserver wählen",
+    "needMediaServerSub": "Plex und Jellyfin sind beide verbunden, aber keiner ist gewählt. Bis dahin ruhen Bibliotheks-Abgleich und Merkliste.",
+    "needMediaServerAct": "Wählen",
+    "needPlex": "Plex mit Anmeldung verbinden",
+    "needFtp": "{{name}} nutzt unverschlüsseltes FTP",
+    "needFtpSub": "Wird nicht mehr unterstützt: auf FTPS umstellen",
+    "needFtpAct": "Umstellen",
     "needPlexSub": "Plex läuft noch über einen eingefügten Token. Mit der Plex-Anmeldung bekommt WeebSync einen eigenen Zugang nur für deinen Server, den du bei Plex einzeln widerrufen kannst.",
     "retried": "{{what}}: wieder in der Warteschlange",
     "details": "Details",
@@ -1241,7 +1322,6 @@
     "detectedHint": "WeebSync hat diesen Ordner selbst markiert. Wähle eine andere Quelle oder entferne die Markierung, um selbst zu entscheiden.",
     "matchingOff": "Das Matching ist in den Einstellungen ausgeschaltet, Ordner ohne Treffer werden nicht gesucht.",
     "kindMovie": "Film",
-    "kindSeries": "Serie",
     "scopeClear": "Markierung entfernen",
     "scopeClearHint": "Markierung dieses Ordners löschen.",
     "scopeNone": "Quelle wählen…",
@@ -1619,7 +1699,112 @@
     "presetTags": "Mit Tags: Serie - S01E01 [Dub][1080p]",
     "presetGroup": "Mit Gruppe: [Group] Series - 01"
   },
-  "securityCheck": {"title": "Sicherheits-Check", "hint": "Was an dieser Instanz noch nicht optimal eingerichtet ist, das Wichtigste zuerst. Geprüft wird auch die Verbindung, über die du gerade hier bist.", "allGood": "Nichts gefunden, was sich verbessern ließe.", "passed_one": "{{count}} Prüfung bestanden", "passed_other": "{{count}} Prüfungen bestanden", "level": {"risk": "Risiko", "warn": "Verbessern", "info": "Hinweis", "ok": "OK"}, "items": {"https_risk": {"title": "Kein HTTPS", "fix": "Die Instanz ist über unverschlüsseltes HTTP erreichbar: Passwörter, Sitzungs-Cookies und Medien gehen im Klartext übers Netz, und Passkeys funktionieren nicht. Stell einen Reverse Proxy mit TLS davor."}, "https_info": {"title": "Lokal ohne HTTPS", "fix": "Du bist über diesen Rechner selbst verbunden. Von außen sollte die Instanz nur über HTTPS erreichbar sein."}, "https_ok": {"title": "Verbindung über HTTPS"}, "proxy_untrusted": {"title": "Reverse Proxy nicht als vertrauenswürdig eingetragen", "fix": "Anfragen kommen über einen Proxy ({{detail}}), dessen weitergereichte Client-Adresse nicht geglaubt wird. Alle Besucher teilen sich dadurch seine Adresse, auch beim Schutz gegen Passwort-Raten. Trag ihn unter „Vertrauenswürdige Proxys“ ein."}, "proxy_trust_all": {"title": "Jedem Proxy wird vertraut", "fix": "WEEBSYNC_TRUSTED_PROXY=true glaubt die weitergereichte Adresse von jedem direkten Gegenüber. Ist der Port direkt erreichbar, kann jeder seine Adresse fälschen. Nenn stattdessen die Adresse deines Proxys."}, "force_https": {"title": "HTTPS nur laut Proxy", "fix": "Die App erkennt HTTPS nur am Header des Proxys. Schalte „HTTPS erzwingen“ ein, damit Cookies auch dann geschützt bleiben, wenn jemand den Proxy umgeht."}, "base_url_warn": {"title": "Öffentliche Adresse fehlt", "fix": "Ohne öffentliche Adresse können Mails keine Links bauen, und der Schutz vor fremden Seiten kennt deine Adresse hinter dem Proxy nicht."}, "base_url_risk": {"title": "Öffentliche Adresse ohne HTTPS", "fix": "{{detail}} beginnt mit http://. Links in Mails (Passwort zurücksetzen, Adresse bestätigen) gehen dann unverschlüsselt."}, "base_url_ok": {"title": "Öffentliche Adresse über HTTPS"}, "registration_open": {"title": "Registrierung offen", "fix": "Jeder kann ein Konto beantragen. Ein Admin muss es freischalten, die Anträge kommen trotzdem. Schließ die Registrierung, wenn du niemanden erwartest."}, "pending_approvals": {"title_one": "{{count}} Konto wartet auf Freigabe", "title_other": "{{count}} Konten warten auf Freigabe", "fix": "Unter Benutzer freischalten oder löschen."}, "admin_single_factor_warn": {"title_one": "{{count}} Admin ohne zweiten Faktor", "title_other": "{{count}} Admins ohne zweiten Faktor", "fix": "Admins, die sich mit Passwort anmelden, sollten TOTP, einen Sicherheitsschlüssel oder einen Passkey einrichten (Konto und Anmeldung)."}, "admin_single_factor_ok": {"title": "Admins mit zweitem Faktor"}, "trusted_networks_wide": {"title": "Vertrauenswürdige Netze zu weit", "fix": "{{detail}} nimmt fast jede Adresse vom Schutz gegen Passwort-Raten aus. Trag nur dein lokales Netz ein, etwa 192.168.1.0/24."}, "smtp_cleartext_risk": {"title": "SMTP-Passwort ohne Verschlüsselung", "fix": "Der Mailserver {{detail}} wird ohne TLS angesprochen. Stell auf STARTTLS oder TLS um."}, "smtp_cleartext_warn": {"title": "SMTP ohne Verschlüsselung", "fix": "Mails an {{detail}} gehen unverschlüsselt, auch Links zum Zurücksetzen des Passworts. Stell auf STARTTLS oder TLS um."}, "smtp_cleartext_ok": {"title": "SMTP verschlüsselt"}, "ftp_cleartext": {"title_one": "{{count}} Server über unverschlüsseltes FTP", "title_other": "{{count}} Server über unverschlüsseltes FTP", "fix": "Zugangsdaten und Dateien gehen im Klartext. Nimm SFTP oder FTPS, wenn der Server es kann."}, "oidc_http": {"title": "Identitätsanbieter über HTTP", "fix": "{{detail}} wird ohne TLS angesprochen, obwohl das Client-Secret mitgeht."}, "ai_http": {"title": "KI-Endpunkt über HTTP mit API-Key", "fix": "Der API-Key geht unverschlüsselt an {{detail}}."}, "plex_http": {"title": "Plex über HTTP mit Token", "fix": "Das Plex-Token geht unverschlüsselt an {{detail}}. Nimm die https-Adresse deines Servers (…plex.direct)."}, "jellyfin_http": {"title": "Jellyfin über HTTP mit Schlüssel", "fix": "Der Jellyfin-Schlüssel geht unverschlüsselt an {{detail}}. Nimm die https-Adresse deines Servers."}, "ha_webhook_http": {"title": "Home-Assistant-Webhook über HTTP", "fix": "Die Webhook-ID ist das ganze Geheimnis und geht unverschlüsselt an {{detail}}."}}},
+  "securityCheck": {
+    "title": "Sicherheits-Check",
+    "hint": "Was an dieser Instanz noch nicht optimal eingerichtet ist, das Wichtigste zuerst. Geprüft wird auch die Verbindung, über die du gerade hier bist.",
+    "allGood": "Nichts gefunden, was sich verbessern ließe.",
+    "passed_one": "{{count}} Prüfung bestanden",
+    "passed_other": "{{count}} Prüfungen bestanden",
+    "level": {
+      "risk": "Risiko",
+      "warn": "Verbessern",
+      "info": "Hinweis",
+      "ok": "OK"
+    },
+    "items": {
+      "https_risk": {
+        "title": "Kein HTTPS",
+        "fix": "Die Instanz ist über unverschlüsseltes HTTP erreichbar: Passwörter, Sitzungs-Cookies und Medien gehen im Klartext übers Netz, und Passkeys funktionieren nicht. Stell einen Reverse Proxy mit TLS davor."
+      },
+      "https_info": {
+        "title": "Lokal ohne HTTPS",
+        "fix": "Du bist über diesen Rechner selbst verbunden. Von außen sollte die Instanz nur über HTTPS erreichbar sein."
+      },
+      "https_ok": {
+        "title": "Verbindung über HTTPS"
+      },
+      "proxy_untrusted": {
+        "title": "Reverse Proxy nicht als vertrauenswürdig eingetragen",
+        "fix": "Anfragen kommen über einen Proxy ({{detail}}), dessen weitergereichte Client-Adresse nicht geglaubt wird. Alle Besucher teilen sich dadurch seine Adresse, auch beim Schutz gegen Passwort-Raten. Trag ihn unter „Vertrauenswürdige Proxys“ ein."
+      },
+      "proxy_trust_all": {
+        "title": "Jedem Proxy wird vertraut",
+        "fix": "WEEBSYNC_TRUSTED_PROXY=true glaubt die weitergereichte Adresse von jedem direkten Gegenüber. Ist der Port direkt erreichbar, kann jeder seine Adresse fälschen. Nenn stattdessen die Adresse deines Proxys."
+      },
+      "force_https": {
+        "title": "HTTPS nur laut Proxy",
+        "fix": "Die App erkennt HTTPS nur am Header des Proxys. Schalte „HTTPS erzwingen“ ein, damit Cookies auch dann geschützt bleiben, wenn jemand den Proxy umgeht."
+      },
+      "base_url_warn": {
+        "title": "Öffentliche Adresse fehlt",
+        "fix": "Ohne öffentliche Adresse können Mails keine Links bauen, und der Schutz vor fremden Seiten kennt deine Adresse hinter dem Proxy nicht."
+      },
+      "base_url_risk": {
+        "title": "Öffentliche Adresse ohne HTTPS",
+        "fix": "{{detail}} beginnt mit http://. Links in Mails (Passwort zurücksetzen, Adresse bestätigen) gehen dann unverschlüsselt."
+      },
+      "base_url_ok": {
+        "title": "Öffentliche Adresse über HTTPS"
+      },
+      "registration_open": {
+        "title": "Registrierung offen",
+        "fix": "Jeder kann ein Konto beantragen. Ein Admin muss es freischalten, die Anträge kommen trotzdem. Schließ die Registrierung, wenn du niemanden erwartest."
+      },
+      "pending_approvals": {
+        "title_one": "{{count}} Konto wartet auf Freigabe",
+        "title_other": "{{count}} Konten warten auf Freigabe",
+        "fix": "Unter Benutzer freischalten oder löschen."
+      },
+      "admin_single_factor_warn": {
+        "title_one": "{{count}} Admin ohne zweiten Faktor",
+        "title_other": "{{count}} Admins ohne zweiten Faktor",
+        "fix": "Admins, die sich mit Passwort anmelden, sollten TOTP, einen Sicherheitsschlüssel oder einen Passkey einrichten (Konto und Anmeldung)."
+      },
+      "admin_single_factor_ok": {
+        "title": "Admins mit zweitem Faktor"
+      },
+      "trusted_networks_wide": {
+        "title": "Vertrauenswürdige Netze zu weit",
+        "fix": "{{detail}} nimmt fast jede Adresse vom Schutz gegen Passwort-Raten aus. Trag nur dein lokales Netz ein, etwa 192.168.1.0/24."
+      },
+      "smtp_cleartext_risk": {
+        "title": "SMTP-Passwort ohne Verschlüsselung",
+        "fix": "Der Mailserver {{detail}} wird ohne TLS angesprochen. Stell auf STARTTLS oder TLS um."
+      },
+      "smtp_cleartext_warn": {
+        "title": "SMTP ohne Verschlüsselung",
+        "fix": "Mails an {{detail}} gehen unverschlüsselt, auch Links zum Zurücksetzen des Passworts. Stell auf STARTTLS oder TLS um."
+      },
+      "smtp_cleartext_ok": {
+        "title": "SMTP verschlüsselt"
+      },
+      "ftp_cleartext": {
+        "title_one": "{{count}} Server über unverschlüsseltes FTP",
+        "title_other": "{{count}} Server über unverschlüsseltes FTP",
+        "fix": "Zugangsdaten und Dateien gehen im Klartext. Nimm SFTP oder FTPS, wenn der Server es kann."
+      },
+      "oidc_http": {
+        "title": "Identitätsanbieter über HTTP",
+        "fix": "{{detail}} wird ohne TLS angesprochen, obwohl das Client-Secret mitgeht."
+      },
+      "ai_http": {
+        "title": "KI-Endpunkt über HTTP mit API-Key",
+        "fix": "Der API-Key geht unverschlüsselt an {{detail}}."
+      },
+      "plex_http": {
+        "title": "Plex über HTTP mit Token",
+        "fix": "Das Plex-Token geht unverschlüsselt an {{detail}}. Nimm die https-Adresse deines Servers (…plex.direct)."
+      },
+      "jellyfin_http": {
+        "title": "Jellyfin über HTTP mit Schlüssel",
+        "fix": "Der Jellyfin-Schlüssel geht unverschlüsselt an {{detail}}. Nimm die https-Adresse deines Servers."
+      },
+      "ha_webhook_http": {
+        "title": "Home-Assistant-Webhook über HTTP",
+        "fix": "Die Webhook-ID ist das ganze Geheimnis und geht unverschlüsselt an {{detail}}."
+      }
+    }
+  },
   "settings": {
     "routing": {
       "title": "Anbieter fürs Matching",
@@ -2186,7 +2371,10 @@
               "name": "Crunchyroll-Staffelzuordnung",
               "desc": "Welche Staffel einer Serie auf Crunchyroll ein beobachteter Titel ist, damit die Synchro-Prüfung stündlich nur eine Folgenliste holt. Günstig neu aufzubauen."
             },
-            "animeschedule": { "name": "AnimeSchedule", "desc": "Die ID eines Titels bei AnimeSchedule und die wöchentlichen englischen Synchro-Termine, die der Synchro-Kalender liest. Günstig neu aufzubauen." },
+            "animeschedule": {
+              "name": "AnimeSchedule",
+              "desc": "Die ID eines Titels bei AnimeSchedule und die wöchentlichen englischen Synchro-Termine, die der Synchro-Kalender liest. Günstig neu aufzubauen."
+            },
             "plex": {
               "name": "{{mediaServer}}-Bibliothek",
               "desc": "Abzug deiner {{mediaServer}}-Bibliothek samt vorberechneter Vorschläge. Der Neuaufbau dauert je nach Bibliotheksgröße einige Minuten."
@@ -2240,7 +2428,10 @@
             "name": "Wartende Folgen",
             "desc": "Bereits geladene Dateien, deren Folgennummer der Anbieter noch nicht kannte. Löschen vergisst auch, dass die Datei schon geholt wurde: die nächste Prüfung lädt sie erneut."
           },
-          "trash": { "name": "Papierkorb-Liste", "desc": "Kopien, die ein Upgrade-Sync beiseitegelegt hat und die auf das Ende ihrer Frist warten. Löschen lässt die Dateien in ihren .weebsync-trash-Ordnern liegen, zum Aufräumen von Hand; nichts füllt die Liste wieder." },
+          "trash": {
+            "name": "Papierkorb-Liste",
+            "desc": "Kopien, die ein Upgrade-Sync beiseitegelegt hat und die auf das Ende ihrer Frist warten. Löschen lässt die Dateien in ihren .weebsync-trash-Ordnern liegen, zum Aufräumen von Hand; nichts füllt die Liste wieder."
+          },
           "airings": {
             "name": "Kalender-Verlauf",
             "desc": "Was die Anbieter als Ausstrahlungstermin gemeldet haben, nach dem Termin festgehalten - ihre Zeitpläne geben nur die Zukunft heraus. Löschen nimmt dem Kalender die vergangene Woche dauerhaft: nachgeholt werden kann sie nirgends."
@@ -2373,7 +2564,7 @@
     "name": "Name",
     "protocol": "Protokoll",
     "tlsHint": "Port 990 nutzt implizites TLS, jeder andere Port explizites TLS (AUTH TLS).",
-        "ftpBannerTitle_one": "Ein Server nutzt noch unverschlüsseltes FTP",
+    "ftpBannerTitle_one": "Ein Server nutzt noch unverschlüsseltes FTP",
     "ftpBannerTitle_other": "{{count}} Server nutzen noch unverschlüsseltes FTP",
     "ftpBannerBody": "Reines FTP wird nicht mehr unterstützt: Diese Server können sich nicht verbinden, ihre Übertragungen schlagen fehl, bis sie auf FTPS umgestellt sind.",
     "migrate": {
@@ -2858,7 +3049,10 @@
     "tapToResume": "tippen zum Fortsetzen"
   },
   "explain": {
-    "rulesLink": { "match": "Alle Regeln zur Zuordnung", "sync": "Alle Regeln zu Auto-Sync" },
+    "rulesLink": {
+      "match": "Alle Regeln zur Zuordnung",
+      "sync": "Alle Regeln zu Auto-Sync"
+    },
     "whySource": "Warum?",
     "why": "Warum?",
     "whyMatch": "Zuordnung nachvollziehen",
@@ -2946,7 +3140,12 @@
       "hits_one": "{{count}} Treffer",
       "hits_other": "{{count}} Treffer",
       "failed": "Anfrage fehlgeschlagen",
-      "seasonName": { "WINTER": "Winter", "SPRING": "Frühling", "SUMMER": "Sommer", "FALL": "Herbst" },
+      "seasonName": {
+        "WINTER": "Winter",
+        "SPRING": "Frühling",
+        "SUMMER": "Sommer",
+        "FALL": "Herbst"
+      },
       "candidates": "Kandidaten",
       "points": "{{n}} Punkte",
       "bar": "Ab {{n}} Punkten gilt ein Treffer als sicher.",
