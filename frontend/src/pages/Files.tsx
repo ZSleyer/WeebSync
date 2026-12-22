@@ -117,6 +117,19 @@ import { CatalogWhy } from '../components/CatalogWhy'
 import { InlineRename, type Renaming } from '../components/InlineRename'
 import './files.css'
 
+/**
+ * The selection while the browser shows `path`: a row of this folder, or the
+ * folder itself (picked from "this folder" above a folder of only files). Back
+ * or forward lands in another folder and a pick made in the old one goes. The
+ * folder itself was missing: its parent is one level up, so that pick was
+ * dropped the moment it was made and "Pick" did nothing.
+ */
+export function pickedHere(picked: Entry | null, path: string): Entry | null {
+  if (!picked) return null
+  const at = picked.path.replace(/^\//, '')
+  return at.replace(/\/?[^/]*$/, '') === path || (picked.isDir && at === path) ? picked : null
+}
+
 // Where the browser is looking: the local library or one of the servers. An
 // explicit union, never a bare 0 - the catalog API addresses the local library
 // as server 0, and a numeric state made "no server chosen yet" and "local"
@@ -211,8 +224,7 @@ export default function Files() {
   // choice too (the download folder itself) and must not refill
   const [localPath, setLocalPath] = useState<string | null>(null)
   const [picked, setSelection] = useState<Entry | null>(null)
-  // back or forward lands in another folder: a row picked in the old one goes
-  const selection = picked && picked.path.replace(/^\//, '').replace(/\/?[^/]*$/, '') === path ? picked : null
+  const selection = pickedHere(picked, path)
   // a finger held on a row: its actions as a sheet
   const [sheet, setSheet] = useState<Entry | null>(null)
   const [error, setError] = useState('')
