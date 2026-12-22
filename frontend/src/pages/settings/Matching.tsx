@@ -360,10 +360,10 @@ function MatchesView({ stat }: { stat: MatchStat }) {
   const seq = useRef(0) // drop out-of-order search responses
 
   const { data } = useQuery<MatchesResp>({
-    queryKey: ['adminMatches', stat.serverId, filter, dq, offset],
+    queryKey: ['adminMatches', stat.serverId, stat.source, filter, dq, offset],
     queryFn: () =>
       api.get(
-        `/api/admin/matches?serverId=${stat.serverId}&filter=${filter}&q=${encodeURIComponent(dq)}&offset=${offset}&limit=${PAGE}`,
+        `/api/admin/matches?serverId=${stat.serverId}&source=${encodeURIComponent(stat.source)}&filter=${filter}&q=${encodeURIComponent(dq)}&offset=${offset}&limit=${PAGE}`,
       ),
   })
   const invalidate = () => {

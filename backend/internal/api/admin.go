@@ -646,13 +646,14 @@ func (s *Server) cachedTitle(source string, mediaID int) string {
 }
 
 // handleAdminMatches pages through one server's catalog match rows.
-// GET /api/admin/matches?serverId=&filter=all|matched|unmatched|manual&q=&offset=&limit=
+// GET /api/admin/matches?serverId=&source=&filter=all|matched|unmatched|manual&q=&offset=&limit=
 //
 // @Summary      List catalog matches
 // @Description  Pages through one server's catalog match rows, optionally filtered and searched (admin only).
 // @Tags         Admin
 // @Produce      json
 // @Param        serverId  query     int     true   "server id"
+// @Param        source    query     string  false  "only rows matched by this source (exact, e.g. anilist); absent = every source"
 // @Param        filter    query     string  false  "all | matched | unmatched | manual"
 // @Param        q         query     string  false  "folder substring filter"
 // @Param        offset    query     int     false  "row offset"
@@ -672,6 +673,11 @@ func (s *Server) handleAdminMatches(w http.ResponseWriter, r *http.Request) {
 	}
 	where := `server_id = ?`
 	args := []any{serverID}
+	// Has, not != "": a row without a source is a source of its own
+	if r.URL.Query().Has("source") {
+		where += ` AND source = ?`
+		args = append(args, r.URL.Query().Get("source"))
+	}
 	switch r.URL.Query().Get("filter") {
 	case "", "all":
 	case "matched":
