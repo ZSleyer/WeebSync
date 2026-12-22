@@ -231,7 +231,7 @@ export function ApiTokenSection() {
   })
   const tokenSet = !!settings?.apiTokenSet
   const [token, setToken] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'' | 'ok' | 'fail'>('')
   const [error, setError] = useState('')
   const refresh = () => {
     setError('')
@@ -241,7 +241,7 @@ export function ApiTokenSection() {
     mutationFn: () => api.post<{ token: string }>('/api/settings/token'),
     onSuccess: (out) => {
       setToken(out.token)
-      setCopied(false)
+      setCopied('')
       refresh()
     },
     onError: (e: Error) => setError(e.message),
@@ -277,13 +277,13 @@ export function ApiTokenSection() {
               value={token}
               onFocus={(e) => e.target.select()}
             />
-            <Button className="shrink-0" onClick={async () => setCopied(await copyText(token))}>
+            <Button className="shrink-0" onClick={async () => setCopied((await copyText(token)) ? 'ok' : 'fail')}>
               {t('settings.apiTokenCopy')}
             </Button>
           </span>
           {copied && (
-            <p className="t-sf-h text-ok" role="status">
-              {t('settings.apiTokenCopied')}
+            <p className={`t-sf-h ${copied === 'ok' ? 'text-ok' : 'text-warn'}`} role="status">
+              {copied === 'ok' ? t('settings.apiTokenCopied') : t('settings.apiTokenCopyFailed')}
             </p>
           )}
         </SettingsField>

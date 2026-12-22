@@ -618,7 +618,11 @@ function PlexSections({
                         >
                           <option value="anilist">AniList</option>
                           <option value="tmdb">TMDB</option>
-                          {tvdb && s.type === 'show' && <option value="tvdb">TVDB</option>}
+                          {/* the stored choice stays an option when its key is gone,
+                              else the select shows another one and picking it is no change */}
+                          {((tvdb && s.type === 'show') || sourceOf(s) === 'tvdb') && (
+                            <option value="tvdb">TVDB</option>
+                          )}
                         </Select>
                         {/* AniList for metadata, TVDB for the aired season
                             mapping: the pairing endless series need */}

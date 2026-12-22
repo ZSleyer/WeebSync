@@ -55,8 +55,9 @@ function PushSection() {
         setEnabled(false)
         setState('')
       }
-    } catch {
-      // subscribe/unsubscribe failed (API or PushManager) - reflect reality
+    } catch (e) {
+      // subscribe/unsubscribe failed (API or PushManager): say so, and reflect reality
+      fail(e)
       setEnabled(!!(await pushSubscription().catch(() => null)))
     }
   }

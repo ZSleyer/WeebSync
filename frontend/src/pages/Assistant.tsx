@@ -48,7 +48,7 @@ import PageActions, { WIDE_MQ } from '../components/PageActions'
 import WatchDialog, { type WatchFields } from '../components/WatchDialog'
 import { applyDefaults, suggestionKind, useWatchDefaults } from '../components/watchDefaults'
 import { subfolderMode, subfolderTargetDir } from '../components/useTargetFolder'
-import { useUndoableRemove, useFailToast } from '../components/toast'
+import { useUndoableRemove, useFailToast, useToast } from '../components/toast'
 
 // stripWrittenCall drops a tool call a small model wrote out instead of
 // calling it, recommend(titles=[...]): the server turned that into cards
@@ -111,6 +111,8 @@ const DICTATE_ERRORS: Record<string, string> = {
   'language-not-supported': 'assistant.dictateLang',
 }
 
+// pictures one message carries
+const MAX_IMAGES = 4
 const EXAMPLES = ['seasonal', 'watch', 'upgrade'] as const
 
 // The assistant chats over the user's own data and can only propose: every
@@ -120,6 +122,7 @@ const EXAMPLES = ['seasonal', 'watch', 'upgrade'] as const
 // model pick is per user too (localStorage), the admin's setting is the default.
 export default function Assistant() {
   const fail = useFailToast()
+  const toast = useToast()
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const { data: user } = useAuth()
@@ -346,6 +349,9 @@ export default function Assistant() {
     setNotice('')
   }
   const openChat = async (id: number) => {
+    // the open chat is newer here than its saved copy: reloading it would drop
+    // the latest exchange
+    if (id === chatIdRef.current) return setHistSheet(false)
     let c: { id: number; turns: Turn[] }
     try {
       c = await api.get<{ id: number; turns: Turn[] }>(`/api/ai/chats/${id}`)
@@ -626,15 +632,18 @@ export default function Assistant() {
   const addImages = async (files: Iterable<File>) => {
     if (vision === false) return
     const next: string[] = []
+    let skipped = false
     for (const f of files) {
       if (!f.type.startsWith('image/')) continue
       try {
         next.push(await shrinkImage(f))
       } catch {
-        /* unreadable picture: skipped */
+        skipped = true // unreadable picture
       }
     }
-    if (next.length) setAttachments((a) => [...a, ...next].slice(0, 4))
+    if (next.length > Math.max(0, MAX_IMAGES - attachments.length)) skipped = true
+    if (next.length) setAttachments((a) => [...a, ...next].slice(0, MAX_IMAGES))
+    if (skipped) toast({ message: t('assistant.imagesSkipped', { max: MAX_IMAGES }), error: true })
   }
 
   // the saved chats and a new chat: in the app bar on a phone, at the top
@@ -913,7 +922,7 @@ export default function Assistant() {
                   <Square aria-hidden size="1em" />
                 </button>
               )}
-              {(!streaming || input.trim() || attachments.length > 0) && (
+              {(!streaming || input.trim()) && (
                 <button
                   type="submit"
                   className="as-send"

@@ -339,6 +339,8 @@ function MatchesView({ stat }: { stat: MatchStat }) {
   const [correcting, setCorrecting] = useState<MatchEntry | null>(null)
   const [searchQ, setSearchQ] = useState('')
   const [results, setResults] = useState<Media[]>([])
+  // the query the last search answered; null until the first answer arrived
+  const [answered, setAnswered] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
   const seq = useRef(0) // drop out-of-order search responses
 
@@ -376,20 +378,23 @@ function MatchesView({ stat }: { stat: MatchStat }) {
   // search follows the entry's metadata source, like Browser's RematchDialog
   const search = async (entry: MatchEntry) => {
     const mySeq = ++seq.current
-    const kind = entry.source.startsWith('tmdb:') ? entry.source.slice(5) : ''
+    const q = encodeURIComponent(searchQ)
+    const url = entry.source.startsWith('tmdb:')
+      ? `/api/tmdb/search?kind=${entry.source.slice(5)}&q=${q}`
+      : entry.source.startsWith('tvdb')
+        ? `/api/tvdb/search?kind=${entry.source.endsWith(':movie') ? 'movie' : 'series'}&q=${q}`
+        : `/api/anilist/search?q=${q}${entry.source === 'anilist:manga' ? '&type=manga' : ''}`
     try {
-      const next = await api.get<Media[]>(
-        kind
-          ? `/api/tmdb/search?kind=${kind}&q=${encodeURIComponent(searchQ)}`
-          : `/api/anilist/search?q=${encodeURIComponent(searchQ)}`,
-      )
+      const next = await api.get<Media[]>(url)
       if (mySeq === seq.current) {
         setResults(next)
+        setAnswered(searchQ.trim())
         setError('')
       }
     } catch (err) {
       if (mySeq === seq.current) {
         setResults([])
+        setAnswered(null)
         setError(err instanceof Error ? err.message : t('app.error'))
       }
     }
@@ -406,7 +411,13 @@ function MatchesView({ stat }: { stat: MatchStat }) {
     setPicking(true)
     setError('')
     try {
-      await api.put(`/api/servers/${stat.serverId}/catalog/match`, { folder: entry.folder, mediaId })
+      // filed under the source that was searched, which is the row's own;
+      // without it the backend would use the folder's source, not the row's
+      await api.put(`/api/servers/${stat.serverId}/catalog/match`, {
+        folder: entry.folder,
+        mediaId,
+        ...(entry.source ? { source: entry.source } : {}),
+      })
       setCorrecting(null)
       setResults([])
       invalidate()
@@ -420,6 +431,7 @@ function MatchesView({ stat }: { stat: MatchStat }) {
     setCorrecting(entry)
     setSearchQ(cleanTitle(basename(entry.folder)))
     setResults([])
+    setAnswered(null)
   }
 
   return (
@@ -534,6 +546,11 @@ function MatchesView({ stat }: { stat: MatchStat }) {
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {answered !== null && results.length === 0 && !error && (
+                      <p className="sf-note mt-2" role="status">
+                        {t('settings.jobs.correctNone', { q: answered })}
+                      </p>
                     )}
                     <div className="sf-acts">
                       <Button size="sm" variant="danger" disabled={picking} onClick={() => pick(m, 0)}>

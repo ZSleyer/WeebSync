@@ -208,6 +208,16 @@ export default function Servers() {
                   )}
                   <RowAction onClick={() => test(s.id, 'keys')}>{t('servers.hostKeyCheck')}</RowAction>
                 </div>
+                {/* an unreachable host is no key question: say so here, where the check ran */}
+                {checkedIn[s.id] === 'keys' &&
+                  !keyConflict[s.id] &&
+                  testResult[s.id] &&
+                  testResult[s.id] !== 'ok' &&
+                  testResult[s.id] !== '…' && (
+                    <p className="sf-issue mb-3 wrap-anywhere" role="alert">
+                      {testResult[s.id]}
+                    </p>
+                  )}
                 {checkedIn[s.id] === 'keys' && keyConflict[s.id] && (
                   <HostKeyPrompt
                     className="mb-3"

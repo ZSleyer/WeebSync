@@ -6,6 +6,7 @@ import { api, type SessionInfo } from '../../api'
 import { useConfirm } from '../../components/confirm'
 import { qrPath } from '../../components/PhoneHint'
 import { relTime } from '../../components/threadText'
+import { copyText } from '../../clipboard'
 import { registerCredential } from '../../webauthn'
 import { useAuth } from '../../hooks'
 import { SettingsPanel } from './ui'
@@ -321,14 +322,10 @@ function TotpSection() {
   // refused password belongs to the password field
   const bad = error ? { 'aria-invalid': true as const, 'aria-describedby': id + 'e' } : {}
   const copyCodes = async (codes: string[]) => {
-    try {
-      if (!navigator.clipboard) throw new Error('no clipboard')
-      await navigator.clipboard.writeText(codes.join('\n'))
-      setCopied('ok')
-    } catch {
-      if (codesRef.current) window.getSelection()?.selectAllChildren(codesRef.current)
-      setCopied('select')
-    }
+    // copyText also covers a page without HTTPS (no Clipboard API there)
+    if (await copyText(codes.join('\n'))) return setCopied('ok')
+    if (codesRef.current) window.getSelection()?.selectAllChildren(codesRef.current)
+    setCopied('select')
   }
 
   const run = async (fn: () => Promise<void>) => {

@@ -120,6 +120,8 @@ export default function Setup({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  // the issuer this run stored, even when the provider then failed discovery
+  const ownIssuer = useRef('')
   // OIDC fields forced by env vars (names only - values stay server-side,
   // this endpoint is unauthenticated); same cache key as the login page
   const { data: authCfg } = useQuery<{ oidcEnvLocked?: string[] }>({
@@ -174,18 +176,28 @@ export default function Setup({
   const saveAuth = (withOidc: boolean) =>
     run(async () => {
       const cur = await api.get<Record<string, unknown>>('/api/settings')
+      const wantsOidc = withOidc && !!oidc.oidcIssuer
+      // the server stores the provider before it reports a failed discovery, so
+      // an issuer this run stored must be taken out again when the user skips
+      // or clears it; one that was there before, or an env one, stays
+      const undo = !wantsOidc && !!ownIssuer.current && cur.oidcIssuer === ownIssuer.current && !envLocked('oidcIssuer')
       const out = await api.put<{ oidcError?: string }>('/api/settings', {
         ...cur,
-        ...(withOidc && oidc.oidcIssuer ? oidc : {}),
+        ...(wantsOidc ? oidc : {}),
+        ...(undo ? { oidcIssuer: '' } : {}),
         // instance URL for email links: keep what's set, else the setup origin
         baseUrl: (cur.baseUrl as string) || window.location.origin,
         registrationDisabled,
       })
-      if (out.oidcError) {
+      if (undo) ownIssuer.current = ''
+      // only a provider this submit set up can block it; a stored one that was
+      // not asked for must not trap Skip on its error
+      if (wantsOidc && out.oidcError) {
+        if (cur.oidcIssuer !== oidc.oidcIssuer) ownIssuer.current = oidc.oidcIssuer
         setError(out.oidcError)
         return
       }
-      setOidcSaved(withOidc && !!oidc.oidcIssuer)
+      setOidcSaved(wantsOidc)
       setStep('import')
     })
 
@@ -540,7 +552,6 @@ export default function Setup({
 
         {(step === 'import' || step === 'server' || step === 'storage' || step === 'meta') && (
           <SetupSteps
-            key={step}
             step={step}
             onGo={setStep}
             onFinish={(s) => {

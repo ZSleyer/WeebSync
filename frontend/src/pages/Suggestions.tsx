@@ -493,14 +493,17 @@ function SugItemRow({
 
   const rematch = async () => {
     let n = 0
+    let lastErr: unknown
     for (const c of it.candidates) {
       try {
         await api.post(`/api/servers/${c.serverId}/catalog/rematch`, { path: c.path, all: true })
         n++
-      } catch {
-        /* keep going */
+      } catch (e) {
+        lastErr = e // keep going
       }
     }
+    // "0 folders" would read as success when every request failed
+    if (n === 0 && lastErr !== undefined) return fail(lastErr)
     toast({ message: t('suggestions.rematchQueued', { count: n }) })
   }
 
@@ -944,7 +947,12 @@ export function DuplicatesSection() {
             const found = (await api.get<TrashEntry[]>('/api/trash'))
               .filter((e) => e.name === name && e.dir.replace(/\/$/, '') === dir)
               .sort((a, b) => b.trashedAt - a.trashedAt)[0]
-            if (found) await api.post('/api/trash/restore', { path: found.path })
+            if (!found) {
+              // gone from the trash (emptied, or restored elsewhere): say so
+              toast({ message: t('suggestions.dupRestoreFailed', { name }), error: true })
+              return
+            }
+            await api.post('/api/trash/restore', { path: found.path })
             refresh()
           })().catch(fail),
       })

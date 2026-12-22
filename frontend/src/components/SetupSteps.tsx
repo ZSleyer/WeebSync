@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent, type ReactNode, type Ref } from 'react'
+import { useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleCheck } from 'lucide-react'
@@ -80,7 +80,7 @@ const diskOf = (disks: DiskUsage[] | undefined, root: string) =>
 
 export default function SetupSteps({
   step,
-  onGo,
+  onGo: go,
   onFinish,
   headingRef,
 }: {
@@ -114,6 +114,18 @@ export default function SetupSteps({
   const [busy, setBusy] = useState(false)
   // an import already created the server, so that step has nothing left to ask
   const [imported, setImported] = useState(false)
+  // the server fields live here, not in the DOM: this component stays mounted
+  // across the steps, and the inputs unmount with the step
+  const [srv, setSrv] = useState({ name: '', host: '', port: '', username: '', password: '', rootPath: '/' })
+  const setSrvField = (k: keyof typeof srv) => (e: ChangeEvent<HTMLInputElement>) =>
+    setSrv((o) => ({ ...o, [k]: e.target.value }))
+
+  // a step's own refusals are stale on the next one
+  const onGo = (s: RestStep) => {
+    setSrvErr('')
+    save.reset()
+    go(s)
+  }
 
   const next = () => {
     if (step === 'import') return onGo(imported ? 'storage' : 'server')
@@ -174,17 +186,16 @@ export default function SetupSteps({
 
   const createServer = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const fd = new FormData(e.currentTarget)
     setBusy(true)
     setSrvErr('')
     const body = {
-      name: String(fd.get('name') ?? ''),
+      name: srv.name,
       protocol,
-      host: String(fd.get('host') ?? ''),
-      port: Number(fd.get('port')) || 0,
-      username: String(fd.get('username') ?? ''),
-      password: String(fd.get('password') ?? ''),
-      rootPath: String(fd.get('rootPath') ?? '/'),
+      host: srv.host,
+      port: Number(srv.port) || 0,
+      username: srv.username,
+      password: srv.password,
+      rootPath: srv.rootPath,
       maxConnections: 3,
     }
     try {
@@ -212,7 +223,7 @@ export default function SetupSteps({
 
   if (step === 'import')
     return (
-      <section className="ws-su-step" aria-labelledby="su-h">
+      <section key="import" className="ws-su-step" aria-labelledby="su-h">
         <div className="ws-su-body ws-su-body--wide">
           <SetupHeading headingRef={headingRef}>
             <span id="su-h">{t('setup.importTitle')}</span>
@@ -230,7 +241,7 @@ export default function SetupSteps({
   if (step === 'server') {
     const pending = busy || testing
     return (
-      <form className="ws-su-step" onSubmit={createServer} aria-labelledby="su-h">
+      <form key="server" className="ws-su-step" onSubmit={createServer} aria-labelledby="su-h">
         <div className="ws-su-body">
           <SetupHeading headingRef={headingRef}>
             <span id="su-h">{t('setup.serverTitle')}</span>
@@ -244,22 +255,32 @@ export default function SetupSteps({
             size="md"
             className="w-full"
             value={protocol}
-            onChange={(p) => !srvOk && setProtocol(p)}
+            onChange={setProtocol}
+            // locked with the other fields once the test passed
             options={[
-              { value: 'sftp', label: 'SFTP' },
-              { value: 'ftps', label: 'FTPS' },
+              { value: 'sftp', label: 'SFTP', disabled: srvOk },
+              { value: 'ftps', label: 'FTPS', disabled: srvOk },
             ]}
           />
           <label htmlFor="su-name" className="ws-lbl">
             {t('servers.name')}
           </label>
-          <Input id="su-name" name="name" required disabled={srvOk} />
+          <Input id="su-name" name="name" required disabled={srvOk} value={srv.name} onChange={setSrvField('name')} />
           <div className="ws-su-hp">
             <div>
               <label htmlFor="su-host" className="ws-lbl">
                 {t('servers.host')}
               </label>
-              <Input id="su-host" kind="host" name="host" className="font-mono" required disabled={srvOk} />
+              <Input
+                id="su-host"
+                kind="host"
+                name="host"
+                className="font-mono"
+                required
+                disabled={srvOk}
+                value={srv.host}
+                onChange={setSrvField('host')}
+              />
             </div>
             <div>
               <label htmlFor="su-port" className="ws-lbl">
@@ -274,6 +295,8 @@ export default function SetupSteps({
                 pattern="[0-9]*"
                 placeholder={protocol === 'sftp' ? '22' : '21 / 990'}
                 disabled={srvOk}
+                value={srv.port}
+                onChange={setSrvField('port')}
               />
             </div>
           </div>
@@ -283,7 +306,16 @@ export default function SetupSteps({
               <label htmlFor="su-user" className="ws-lbl">
                 {t('servers.user')}
               </label>
-              <Input id="su-user" kind="username" name="username" className="font-mono" required disabled={srvOk} />
+              <Input
+                id="su-user"
+                kind="username"
+                name="username"
+                className="font-mono"
+                required
+                disabled={srvOk}
+                value={srv.username}
+                onChange={setSrvField('username')}
+              />
             </div>
             <div>
               <label htmlFor="su-pass" className="ws-lbl">
@@ -297,13 +329,23 @@ export default function SetupSteps({
                 required={!serverId}
                 autoComplete="new-password"
                 disabled={srvOk}
+                value={srv.password}
+                onChange={setSrvField('password')}
               />
             </div>
           </div>
           <label htmlFor="su-root" className="ws-lbl">
             {t('servers.rootPath')}
           </label>
-          <Input id="su-root" kind="path" name="rootPath" className="font-mono" defaultValue="/" disabled={srvOk} />
+          <Input
+            id="su-root"
+            kind="path"
+            name="rootPath"
+            className="font-mono"
+            disabled={srvOk}
+            value={srv.rootPath}
+            onChange={setSrvField('rootPath')}
+          />
           {testing && (
             <p className="ws-quiet mt-3" role="status">
               {t('setup.serverTesting')}
@@ -340,7 +382,7 @@ export default function SetupSteps({
 
   if (step === 'storage' && form)
     return (
-      <section className="ws-su-step" aria-labelledby="su-h">
+      <section key="storage" className="ws-su-step" aria-labelledby="su-h">
         <div className="ws-su-body">
           <SetupHeading headingRef={headingRef}>
             <span id="su-h">{t('setup.storageTitle')}</span>
@@ -453,7 +495,7 @@ export default function SetupSteps({
   )
   if (step === 'meta' && form)
     return (
-      <section className="ws-su-step" aria-labelledby="su-h">
+      <section key="meta" className="ws-su-step" aria-labelledby="su-h">
         <div className="ws-su-body ws-su-body--wide">
           <SetupHeading headingRef={headingRef}>
             <span id="su-h">{t('setup.metaTitle')}</span>

@@ -202,10 +202,16 @@ export default function SyncDefaults() {
               }}
             >
               <option value="">{t('watch.renameAuto')}</option>
-              {caps?.tvdbApiKeySet && <option value="tvdb:official">TVDB Aired</option>}
-              {caps?.tvdbApiKeySet && <option value="tvdb:dvd">TVDB DVD</option>}
-              {caps?.tvdbApiKeySet && <option value="tvdb:absolute">{t('watch.renameTvdbAbsolute')}</option>}
-              {caps?.tmdbApiKeySet && <option value="tmdb:aired">TMDB Aired</option>}
+              {/* the stored choice stays an option when its key is gone, else the
+                  select shows "Auto" and picking that is no change */}
+              {(caps?.tvdbApiKeySet || ordering === 'tvdb:official') && (
+                <option value="tvdb:official">TVDB Aired</option>
+              )}
+              {(caps?.tvdbApiKeySet || ordering === 'tvdb:dvd') && <option value="tvdb:dvd">TVDB DVD</option>}
+              {(caps?.tvdbApiKeySet || ordering === 'tvdb:absolute') && (
+                <option value="tvdb:absolute">{t('watch.renameTvdbAbsolute')}</option>
+              )}
+              {(caps?.tmdbApiKeySet || ordering === 'tmdb:aired') && <option value="tmdb:aired">TMDB Aired</option>}
             </Select>
           </SettingsField>
           <SettingsField label={t('watch.renameTitleLang')} htmlFor={ids + 'tl'}>
