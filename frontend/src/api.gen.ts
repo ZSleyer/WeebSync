@@ -3497,6 +3497,23 @@ export interface Schemas {
      */
     watches: number
   }
+  'api.todaySeason': {
+    /**
+     * Exact is false while too few of the season's series have a date
+     */
+    exact: boolean
+    season: "WINTER" | "SPRING" | "SUMMER" | "FALL"
+    /**
+     * Start is the day of the first episodes (YYYY-MM-DD), or the first day
+     * of the quarter while Exact is false
+     */
+    start: string
+    year: number
+  }
+  'api.todaySeasonResponse': {
+    current: Schemas['api.todaySeason']
+    next: Schemas['api.todaySeason']
+  }
   'api.tokenResponse': {
     token: string
   }

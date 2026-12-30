@@ -8052,6 +8052,52 @@
                 ],
                 "type": "object"
             },
+            "api.todaySeason": {
+                "properties": {
+                    "exact": {
+                        "description": "Exact is false while too few of the season's series have a date",
+                        "type": "boolean"
+                    },
+                    "season": {
+                        "enum": [
+                            "WINTER",
+                            "SPRING",
+                            "SUMMER",
+                            "FALL"
+                        ],
+                        "type": "string"
+                    },
+                    "start": {
+                        "description": "Start is the day of the first episodes (YYYY-MM-DD), or the first day\nof the quarter while Exact is false",
+                        "type": "string"
+                    },
+                    "year": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "season",
+                    "year",
+                    "start",
+                    "exact"
+                ],
+                "type": "object"
+            },
+            "api.todaySeasonResponse": {
+                "properties": {
+                    "current": {
+                        "$ref": "#/components/schemas/api.todaySeason"
+                    },
+                    "next": {
+                        "$ref": "#/components/schemas/api.todaySeason"
+                    }
+                },
+                "required": [
+                    "current",
+                    "next"
+                ],
+                "type": "object"
+            },
             "api.tokenResponse": {
                 "properties": {
                     "token": {
@@ -21850,6 +21896,42 @@
                     }
                 ],
                 "summary": "Today banners",
+                "tags": [
+                    "Downloads"
+                ]
+            }
+        },
+        "/api/today/season": {
+            "get": {
+                "description": "The anime season on air and the one after it, each with the day its first episodes come, read from AniList's popular series (cached). While too few series have a date, or AniList is unreachable, exact is false and start is the first day of the quarter.",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/api.todaySeasonResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/api.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Unauthorized"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "summary": "Current and next season",
                 "tags": [
                     "Downloads"
                 ]
