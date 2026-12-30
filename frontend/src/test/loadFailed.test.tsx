@@ -11,6 +11,7 @@ vi.mock('../components/transfers', () => ({ useTransfers: () => ({ open: () => {
 vi.mock('../pages/today/HeroBanner', () => ({
   HeroBanner: ({ status }: { status: unknown[] }) => <p data-testid="status">{status.join('|')}</p>,
 }))
+vi.mock('../pages/today/SeasonBar', () => ({ SeasonBar: () => null }))
 vi.mock('../pages/today/NewShelf', () => ({ NewShelf: () => null }))
 vi.mock('../pages/today/Agenda', () => ({ Agenda: () => null }))
 vi.mock('../pages/today/shared', async (orig) => ({ ...(await orig<object>()), useAfterFirstPaint: () => true }))

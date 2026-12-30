@@ -21,6 +21,7 @@ import { Agenda } from './today/Agenda'
 import { HeroBanner } from './today/HeroBanner'
 import { Needs } from './today/Needs'
 import { useNeedsData } from './today/useNeedsData'
+import { SeasonBar } from './today/SeasonBar'
 import { NewShelf } from './today/NewShelf'
 import { useAfterFirstPaint, useFold, useRiseOnData } from './today/shared'
 import './today/today.css'
@@ -63,6 +64,7 @@ export default function Dashboard() {
   return (
     <div className="td-view">
       <HeroBanner date={date} status={status} statusLoading={loading} />
+      <SeasonBar now={now} />
       <div className="td-cols">
         <div className="td-main">
           <NewShelf downloads={downloads} meta={meta} watches={watches} loading={isLoading} />
