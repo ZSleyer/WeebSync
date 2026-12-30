@@ -417,7 +417,7 @@
   },
   {
     "name": "lucide-react",
-    "version": "1.94.0",
+    "version": "1.96.0",
     "license": "ISC",
     "url": "https://github.com/lucide-icons/lucide",
     "source": "npm",
@@ -521,10 +521,10 @@
   },
   {
     "name": "vite",
-    "version": "8.4.4",
+    "version": "8.4.5",
     "license": "MIT",
     "url": "https://github.com/vitejs/vite",
     "source": "npm",
-    "text": "698fc4b518ff2393"
+    "text": "143159f48691dead"
   }
 ]
