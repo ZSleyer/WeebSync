@@ -1898,6 +1898,8 @@
     "notifyWhat": "Worüber",
     "push": "Push",
     "lookDesc": "Gilt nur für diesen Browser.",
+    "seasonal": "Jahreszeiten-Details",
+    "seasonalHint": "Schnee, Laub oder Blüten beim Öffnen von Heute und im Dezember eine Mütze auf dem Logo.",
     "motionHint": "Aus zeigt jeden Zustand sofort. Folgt sonst der Systemeinstellung „Bewegung reduzieren“.",
     "onePerLine": "Ein Eintrag pro Zeile.",
     "secretMissing": "fehlt",

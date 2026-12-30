@@ -77,10 +77,11 @@ describe('Look', () => {
 
   it('offers no switch for landing on the episode from Heute', () => {
     render(<Look />)
-    // motion is the one switch left on the page
+    // motion and the seasonal details are the only switches on the page
     const switches = screen.getAllByRole('switch')
-    expect(switches).toHaveLength(1)
+    expect(switches).toHaveLength(2)
     expect(switches[0]).toHaveAccessibleName(/settings.motion/)
+    expect(switches[1]).toHaveAccessibleName(/settings.seasonal/)
   })
 
   it('still applies theme, scheme and motion when storage refuses writes', () => {
@@ -95,5 +96,16 @@ describe('Look', () => {
     fireEvent.click(screen.getByRole('switch', { name: /settings.motion/ }))
     expect(document.documentElement.dataset.motion).toBe('off')
     vi.restoreAllMocks()
+  })
+
+  it('switches the seasonal details off for this browser', () => {
+    render(<Look />)
+    const sw = screen.getByRole('switch', { name: /settings.seasonal/ })
+    expect(sw).toBeChecked()
+    fireEvent.click(sw)
+    expect(document.documentElement.dataset.seasonal).toBe('off')
+    expect(localStorage.getItem('weebsync.seasonal')).toBe('off')
+    fireEvent.click(sw)
+    expect(document.documentElement.dataset.seasonal).toBeUndefined()
   })
 })

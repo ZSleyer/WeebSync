@@ -231,6 +231,8 @@ span.td-pn { cursor: default; }
     margin: 0;
     padding: 0.625rem 0.875rem 0.75rem;
     max-width: none;
+    /* the whole foot, so what lies on its edge reaches the corner */
+    justify-self: stretch;
     border: 0;
     border-radius: 0;
     background: var(--card);
@@ -239,6 +241,24 @@ span.td-pn { cursor: default; }
   .td-date { font-size: 1.1875rem; }
   .td-status { font-size: 0.75rem; margin-top: 0.25rem; gap: 0.125rem 0.5rem; }
   .td-status > span { gap: 0.5rem; }
+}
+
+/* ── The seasonal details: what falls over the banner once as the app opens,
+   and the little that stays on the caption's edge. Off under Look ── */
+:root[data-seasonal="off"] :is(.td-fall, .td-edge, [data-hat]) { display: none; }
+.td-fall { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.td-fall > svg { position: absolute; overflow: visible; opacity: 0; animation: td-fall 3s both; }
+@keyframes td-fall {
+  0% { opacity: 0; transform: translateY(-70px) rotate(var(--a)); }
+  20%, 70% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(var(--sway), 75px) rotate(calc(var(--a) + 70deg)); }
+}
+@media (prefers-reduced-motion: reduce) { .td-fall { display: none; } }
+.td-edge { position: absolute; inset: 0 0 auto; height: 0; pointer-events: none; }
+.td-edge > svg { position: absolute; overflow: visible; }
+.td-edge > .td-drift { right: -2px; top: -15px; width: min(60%, 190px); height: 21px; }
+@media (max-width: 719px) {
+  .td-edge > .td-drift { right: 0; top: -11px; width: 104px; height: 17px; }
 }
 
 /* ── The season strip under the banner: this season left, the next one

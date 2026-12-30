@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { hatOn, SantaHat } from '../seasonal'
 import { LOGO_H, LOGO_W } from '../logo'
 import Logo, { DURATION, INTROS, still, type Intro } from './Logo'
 
@@ -65,9 +66,10 @@ const W_OPEN = W_CUT.map(([x, y], i) => (i >= 4 && i <= 6 ? [x + ARM * GROW, y -
 // between them; the glyph's own end ran on into the W. Only below the S's
 // middle bar, the rest of its left side is untouched. Opening, the cut slides
 // off to the left along the same line.
+// Its top edge lies far above the letter, clear of the hat the S wears.
 const S_CUT = [
-  [-50, -50],
-  [1100, -50],
+  [-50, -500],
+  [1100, -500],
   [1100, 700],
   [611.4, 700],
   [682.8, 350],
@@ -92,7 +94,9 @@ export default function Brand({
   className?: string
 }) {
   const root = useRef<HTMLDivElement>(null)
-  const [kind] = useState<Slogan>(() => pick(['sub', 'ruby'] as const))
+  const hat = hatOn()
+  // the furigana stand where the hat sits
+  const [kind] = useState<Slogan>(() => (hat ? 'sub' : pick(['sub', 'ruby'] as const)))
   const [intro] = useState<Intro>(() => pick(INTROS))
   // the hero's intro plays on the full Logo; W and S take over to unfold
   const [heroMark, setHeroMark] = useState(variant === 'hero')
@@ -326,8 +330,17 @@ export default function Brand({
   }, [replayKey])
 
   const ch = (c: string, i: number) => (
-    <span key={i} data-ch className="inline-block">
+    <span key={i} data-ch className="relative inline-block">
       {c}
+      {hat && i === 4 && (
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          className="pointer-events-none absolute top-[-0.4em] left-[0.07em] size-[0.64em] rotate-6 overflow-visible"
+        >
+          <SantaHat />
+        </svg>
+      )}
     </span>
   )
   const ruby = slogan && kind === 'ruby' && (

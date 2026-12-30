@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import Logo from '../components/Logo'
 import { SeasonBar } from '../pages/today/SeasonBar'
+import { decorOf, hatOn } from '../seasonal'
 
 const get = vi.fn()
 vi.mock('../api', () => ({ api: { get: () => get() } }))
@@ -43,5 +45,38 @@ describe('SeasonBar', () => {
     expect(text).toContain('seasonSpan Dec 31 monthEnd March')
     expect(text).toContain('SPRING 2027 monthStart April')
     expect(text).not.toMatch(/days/)
+  })
+})
+
+describe('seasonal details', () => {
+  afterEach(() => void vi.useRealTimers())
+
+  it('follow the month, with nothing in summer', () => {
+    expect(Array.from({ length: 12 }, (_, m) => decorOf(new Date(2027, m, 15)))).toEqual([
+      'snow',
+      'snow',
+      'petals',
+      'petals',
+      'petals',
+      null,
+      null,
+      null,
+      'leaves',
+      'leaves',
+      'leaves',
+      'snow',
+    ])
+  })
+
+  it('put the hat on the mark from 1 to 26 December only', () => {
+    expect(
+      [new Date(2026, 10, 30), new Date(2026, 11, 1), new Date(2026, 11, 26), new Date(2026, 11, 27)].map((d) =>
+        hatOn(d),
+      ),
+    ).toEqual([false, true, true, false])
+    vi.useFakeTimers({ now: new Date(2026, 11, 24), toFake: ['Date'] })
+    expect(render(<Logo play={false} />).container.querySelector('[data-hat]')).not.toBeNull()
+    vi.setSystemTime(new Date(2026, 11, 27))
+    expect(render(<Logo play={false} />).container.querySelector('[data-hat]')).toBeNull()
   })
 })

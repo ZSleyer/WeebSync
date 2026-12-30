@@ -14,6 +14,7 @@ import { registerServiceWorker } from './push'
 import { applyTheme, readThemePref } from './theme'
 import { safeGet } from './hooks/useStored'
 import { applyScheme, readScheme } from './scheme'
+import { SEASONAL_KEY } from './seasonal'
 
 registerServiceWorker()
 
@@ -23,6 +24,7 @@ const root = document.documentElement
 applyScheme(readScheme())
 applyTheme(readThemePref())
 if (safeGet('local', 'weebsync.motion') === 'off') root.dataset.motion = 'off'
+if (safeGet('local', SEASONAL_KEY) === 'off') root.dataset.seasonal = 'off'
 
 // focus rings (see fluid-lycoris.css): the browser's :focus-visible decides,
 // so assistive input that sends no keys (voice control, switch access) gets

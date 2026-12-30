@@ -5,6 +5,7 @@ import { revealTransition, Segmented, SettingsField } from 'fluid-lycoris'
 import { LOCALES, readLocalePref, setLocalePref, type LocalePref } from '../../locales'
 import { applyTheme, readThemePref, THEME_KEY, type ThemePref } from '../../theme'
 import { applyScheme, SCHEME_KEY, SCHEMES, type Scheme } from '../../scheme'
+import { SEASONAL_KEY } from '../../seasonal'
 import { SettingsPanel, SwitchSetting } from './ui'
 
 // a blocked storage (private window) keeps the choice for this visit only
@@ -26,6 +27,7 @@ export default function Look() {
   const [theme, setTheme] = useState<ThemePref>(readThemePref)
   const [scheme, setScheme] = useState<Scheme>(root.dataset.scheme === 'recoil' ? 'recoil' : 'lycoris')
   const [motion, setMotion] = useState(root.dataset.motion !== 'off')
+  const [seasonal, setSeasonal] = useState(root.dataset.seasonal !== 'off')
   const [lang, setLang] = useState<LocalePref>(readLocalePref)
   const cards = useRef<(HTMLButtonElement | null)[]>([])
 
@@ -66,6 +68,12 @@ export default function Look() {
     if (m) delete root.dataset.motion
     else root.dataset.motion = 'off'
     store('weebsync.motion', m ? 'on' : 'off')
+  }
+  const pickSeasonal = (on: boolean) => {
+    setSeasonal(on)
+    if (on) delete root.dataset.seasonal
+    else root.dataset.seasonal = 'off'
+    store(SEASONAL_KEY, on ? 'on' : 'off')
   }
 
   return (
@@ -123,6 +131,12 @@ export default function Look() {
         hint={t('settings.motionHint')}
         checked={motion}
         onChange={pickMotion}
+      />
+      <SwitchSetting
+        label={t('settings.seasonal')}
+        hint={t('settings.seasonalHint')}
+        checked={seasonal}
+        onChange={pickSeasonal}
       />
     </SettingsPanel>
   )

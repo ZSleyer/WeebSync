@@ -7,6 +7,7 @@ import { api } from '../../api'
 import type { Schemas } from '../../api.gen'
 import { useSeriesModal } from '../../components/SeriesModal'
 import { useNow } from '../../hooks'
+import { SeasonEdge, SeasonFall } from './SeasonDecor'
 import { deal, nextPattern, PATTERNS, placed, shapes, type Panel } from './banner'
 import { focusPosition } from '../../components/bannerFocus'
 
@@ -294,10 +295,12 @@ export function HeroBanner({ date, status, statusLoading }: HeroBannerProps) {
           </span>
         ))}
       </div>
+      <SeasonFall phone={phone} />
       <span aria-hidden className="td-meter td-day" style={{ '--p': day } as CSSProperties}>
         <i />
       </span>
       <div className="td-cap">
+        <SeasonEdge />
         <p className="td-date t-wipe" style={{ '--i': 0 } as CSSProperties}>
           {date}
         </p>

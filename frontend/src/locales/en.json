@@ -1898,6 +1898,8 @@
     "notifyWhat": "What about",
     "push": "Push",
     "lookDesc": "Applies to this browser only.",
+    "seasonal": "Seasonal details",
+    "seasonalHint": "Snow, leaves or petals when Today opens, and a hat on the logo in December.",
     "motionHint": "Off shows every state at once. Otherwise follows the system setting “Reduce motion”.",
     "onePerLine": "One entry per line.",
     "secretMissing": "missing",

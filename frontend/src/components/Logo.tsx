@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react'
+import { hatOn, SantaHat } from '../seasonal'
 import { LOGO_H, LOGO_PATH_S, LOGO_PATH_W, LOGO_W } from '../logo'
 
 // The mark inline, so the S follows the second accent (teal) live and the W
@@ -51,6 +52,7 @@ export default function Logo({
   play?: boolean
 }) {
   const id = useId()
+  const hat = hatOn()
   const svg = useRef<SVGSVGElement>(null)
 
   // layout effect: the first frame is written before the browser paints, so
@@ -177,12 +179,13 @@ export default function Logo({
       aria-hidden
       viewBox={`0 0 ${LOGO_W} ${LOGO_H}`}
       // contained: what the intro writes never reaches layout or paint outside
-      className={`t-logo overflow-visible [contain:layout_paint] ${className}`}
+      // (the hat stands out over the top, so its days go without the paint half)
+      className={`t-logo overflow-visible ${hat ? '[contain:layout]' : '[contain:layout_paint]'} ${className}`}
       data-active={active || undefined}
     >
       <defs>
         <clipPath id={`${id}b`}>
-          <rect x={-30} y={-30} width={LOGO_W + 60} height={H + 60} />
+          <rect x={-30} y={hat ? -330 : -30} width={LOGO_W + 60} height={H + (hat ? 360 : 60)} />
         </clipPath>
         <clipPath id={`${id}w`}>
           <polygon data-k="wipe" points={OPEN} />
@@ -219,6 +222,12 @@ export default function Logo({
         <g data-k="st-s" clipPath={`url(#${id}ss)`} fill="var(--accent-2)">
           {stripeRows(540)}
         </g>
+        {/* on the S, and along with it when an intro moves the letter */}
+        {hat && (
+          <g data-k="gs">
+            <SantaHat transform="translate(800 22) rotate(6) scale(15) translate(-11 -21)" />
+          </g>
+        )}
         <path data-k="ln-w" d={LOGO_PATH_W} {...line} stroke="currentColor" strokeWidth="1.5" strokeDasharray="1 1" />
         <path
           data-k="ln-s"
