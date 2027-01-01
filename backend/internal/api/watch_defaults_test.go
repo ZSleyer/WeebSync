@@ -274,3 +274,65 @@ func TestPinSeason(t *testing.T) {
 		}
 	}
 }
+
+// A film is a film to the dialog, whichever way it is known: by its match -
+// even one the mapping files as a special of a show -, by what the folder
+// holds, or by a single file's name.
+func TestFolderTargetKnowsFilms(t *testing.T) {
+	_, s, _ := setupAiTest(t, nil)
+	m := &anilist.Media{ID: 50, Format: "MOVIE", SeasonYear: 2016, Schema: anilist.MediaSchema}
+	m.Title.Romaji = "Example Film"
+	s.Anilist.CacheMedia(m)
+	if _, err := s.DB.Exec(`INSERT INTO anime_ids (anilist_id, tvdb_id, tvdb_season) VALUES (50, 999, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	add := func(dir string, files ...string) {
+		for _, f := range files {
+			s.DB.Exec(`INSERT INTO remote_index (server_id, path, parent, name, is_dir) VALUES (1, ?, ?, ?, 0)`, dir+"/"+f, dir, f)
+		}
+	}
+	for _, dir := range []string{"/anime/Example Film", "/anime/Example Show"} {
+		s.DB.Exec(`INSERT INTO catalog_matches (server_id, folder, media_id, manual, source) VALUES (1, ?, 50, 1, 'anilist')`, dir)
+	}
+	add("/anime/Example Film", "Example Film.mkv")
+	add("/anime/Example Show", "Show - S01E01.mkv", "Show - S01E02.mkv", "Show - S01E03.mkv", "Show - S01E04.mkv")
+	add("/anime/Unmatched", "Something.mkv")
+	add("/anime/New Show", "[Group] New Show 01 [1080p].mkv")
+	for _, tc := range []struct {
+		path, kind   string
+		season, year int
+	}{
+		{"/anime/Example Film", "anime-movie", 0, 2016},
+		{"/anime/Example Show", "anime-series", 1, 0}, // a film's match on episodes
+		{"/anime/Unmatched", "anime-movie", 0, 0},
+		{"/anime/New Show", "anime-series", 1, 0}, // a first episode, not a film
+		{"/films/Something (2016) [GerJapDub].mkv", "anime-movie", 0, 0},
+		{"/films/Something - S01E02.mkv", "anime-series", 1, 0},
+		{"/films/[Group] Something - 02 [1080p].mkv", "anime-series", 1, 0},
+	} {
+		if got := s.folderTarget(1, tc.path); got.Kind != tc.kind || got.Season != tc.season || got.Year != tc.year {
+			t.Errorf("%s: %+v, want %s season %d year %d", tc.path, got, tc.kind, tc.season, tc.year)
+		}
+	}
+}
+
+func TestApplyNamesAFilm(t *testing.T) {
+	d := WatchDefaults{
+		Kinds: map[string]KindDefaults{
+			"anime-series": {LocalPath: "Anime", Template: "{title} - S{season:02}E{episode:02}"},
+			"movie":        {LocalPath: "Films", Template: "{title} ({year})"},
+		},
+		Common: CommonDefaults{AiredMapping: true, RenameTitleLang: "de-DE", WantDub: "Ger"},
+	}
+	f := &aiWatchFields{}
+	d.apply(folderTarget{Kind: "movie", Year: 2016}, f)
+	if f.Template != "{title} (2016)" || f.AiredMapping || f.RenameTitleLang != "" || f.WantDub != "Ger" {
+		t.Errorf("film: %+v", f)
+	}
+	// without defaults of its own a film inherits nothing of the series
+	f = &aiWatchFields{}
+	d.apply(folderTarget{Kind: "anime-movie", Year: 2016}, f)
+	if f.Template != "" || f.LocalPath != "" {
+		t.Errorf("film without defaults: %+v", f)
+	}
+}

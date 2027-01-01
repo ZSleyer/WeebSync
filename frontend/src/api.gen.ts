@@ -1662,6 +1662,11 @@ export interface Schemas {
      * subfolder is named after.
      */
     title?: string
+    /**
+     * Year is the release year of a film's match, 0 for a series and when the
+     * match does not say.
+     */
+    year?: number
   }
   'api.WatchEpisode': {
     /**

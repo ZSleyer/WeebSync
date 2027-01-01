@@ -14,7 +14,9 @@ import (
 
 	"github.com/ch4d1/weebsync/internal/auth"
 	"github.com/ch4d1/weebsync/internal/match"
+	"github.com/ch4d1/weebsync/internal/relname"
 	"github.com/ch4d1/weebsync/internal/rename"
+	"github.com/ch4d1/weebsync/internal/transfer"
 )
 
 // validPattern answers 400 for a rename pattern over rename.MaxPattern bytes:
@@ -138,10 +140,13 @@ type WatchDefaultsResponse struct {
 	// gets ("Season 02", spelled like a sibling when the library has one),
 	// LibraryDir the show root the library already holds - the sync goes there
 	// rather than to the kind's default folder.
-	Season       int            `json:"season,omitempty"`
-	SeasonFolder string         `json:"seasonFolder,omitempty"`
-	LibraryDir   string         `json:"libraryDir,omitempty"`
-	Fields       *aiWatchFields `json:"fields,omitempty"`
+	Season       int    `json:"season,omitempty"`
+	SeasonFolder string `json:"seasonFolder,omitempty"`
+	LibraryDir   string `json:"libraryDir,omitempty"`
+	// Year is the release year of a film's match, 0 for a series and when the
+	// match does not say.
+	Year   int            `json:"year,omitempty"`
+	Fields *aiWatchFields `json:"fields,omitempty"`
 }
 
 // watchDefaultsFor reads a user's defaults; an empty or unreadable column is
@@ -186,6 +191,8 @@ type folderTarget struct {
 	// LibraryDir is the show root the library holds (an absolute path on a
 	// mounted root), "" when the show is not owned or not mounted here.
 	LibraryDir string
+	// Year is a film's release year from its match, 0 when not known.
+	Year int
 }
 
 // folderTarget resolves a remote folder: kind and title from the catalog
@@ -195,19 +202,36 @@ func (s *Server) folderTarget(serverID int64, folder string) folderTarget {
 	t := folderTarget{}
 	t.Kind, t.Title = s.matchedKindTitle(serverID, folder)
 	if t.Kind == "" {
-		t.Kind = "anime-series"
+		t.Kind = s.unmatchedKind(serverID, folder)
 	}
 	showKey, season, isMovie := s.folderUnit(serverID, folder)
+	switch {
+	case isMovie && !isFilmKind(t.Kind):
+		t.Kind = "anime-movie" // TMDB files it as a film, whatever AniList's format says
+	case showKey != "" && !isMovie && t.Kind == "anime-movie":
+		if s.looksLikeSeries(serverID, folder, path.Base(folder)) {
+			t.Kind = "anime-series" // a film's match on a folder full of episodes
+		} else {
+			// the mapping files many an anime film as a special of its show;
+			// it is still a film, not the show's first season
+			isMovie = true
+		}
+	}
 	if showKey == "" {
 		// unmatched: the folder name is all there is, and a series without a
 		// marker is its first season - the same default unitSeason applies
-		isMovie = strings.HasSuffix(t.Kind, "movie")
+		isMovie = isFilmKind(t.Kind)
 		if season = match.ParseName(path.Base(folder), "", "").Season; season <= 0 && !isMovie {
 			season = 1
 		}
 	}
 	if isMovie {
 		season = 0
+		if m := s.watchMedia(serverID, folder); m != nil {
+			if t.Year = m.SeasonYear; t.Year == 0 {
+				t.Year = int(m.StartDate) / 10000
+			}
+		}
 	} else {
 		// a folder that names its season is believed over the catalog: a
 		// match can land on another season's entry (a "Season 3" folder on
@@ -283,6 +307,58 @@ func (s *Server) folderTarget(serverID int64, folder string) folderTarget {
 	return t
 }
 
+// isFilmKind reports whether a media kind is one of the two film kinds.
+func isFilmKind(kind string) bool { return strings.HasSuffix(kind, "movie") }
+
+// unmatchedKind is the media kind of a path the catalog has no match for: what
+// a folder holds decides, a single file answers to its folder's match first
+// and to its own name after that. Unclear counts as an anime series.
+func (s *Server) unmatchedKind(serverID int64, p string) string {
+	name := path.Base(p)
+	film := false
+	if transfer.VideoExt[strings.ToLower(path.Ext(name))] {
+		if kind, _ := s.matchedKindTitle(serverID, path.Dir(p)); kind != "" {
+			return kind
+		}
+		film = namesFilm(name)
+	} else {
+		film = s.autoMovie(serverID, p, name, match.ParseName(name, "", "")) && !s.holdsNumbered(serverID, p)
+	}
+	switch {
+	case film && autoAnime(name):
+		return "anime-movie"
+	case film:
+		return "movie"
+	}
+	return "anime-series"
+}
+
+// namesFilm reports whether a video's name carries no episode number, not even
+// a bare one ("Show 01.mkv"): without a match the name is all there is, and a
+// show's first episode must not pass for a film.
+func namesFilm(name string) bool {
+	return !isEpisodeFile(name) && (filmWordRe.MatchString(name) || relname.Read(name).Episode() == "")
+}
+
+// holdsNumbered reports whether a folder holds a video namesFilm refuses.
+func (s *Server) holdsNumbered(serverID int64, folder string) bool {
+	rows, err := s.DB.Query(`SELECT name FROM remote_index WHERE server_id = ? AND parent = ? AND is_dir = 0`, serverID, folder)
+	if err != nil {
+		return true // unreadable is no evidence of a film
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var n string
+		if rows.Scan(&n) != nil {
+			return true
+		}
+		if transfer.VideoExt[strings.ToLower(path.Ext(n))] && !namesFilm(n) {
+			return true
+		}
+	}
+	return rows.Err() != nil
+}
+
 // watchKindOf maps a suggestion category (anime-tv, animation-movie, ...) onto
 // the media kind the auto-sync defaults are keyed by. The frontend's
 // suggestionKind is its twin and must stay in step with it.
@@ -330,10 +406,17 @@ func pinSeason(template string, season int) string {
 	})
 }
 
+// pinYear writes a film's release year into the template's {year}: the rename
+// engine reads it off the file name, and many a film's file does not name one.
+func pinYear(template string, year int) string {
+	return strings.ReplaceAll(template, "{year}", strconv.Itoa(year))
+}
+
 // apply fills the fields a dialog would otherwise leave blank. The folder
 // comes first: the library's own show root when it holds the show, else the
 // kind's default folder; then the kind's template and the common part.
-// Unknown kinds fall back to the anime series entry.
+// Unknown kinds fall back to the anime series entry. A film gets none of the
+// provider settings that resolve a series (title language, order, mapping).
 //
 // The subfolder choice is passed on, not resolved: a "title" subfolder is
 // named by the dialog, which knows the title the user is looking at and can
@@ -366,14 +449,21 @@ func (d WatchDefaults) apply(t folderTarget, f *aiWatchFields) {
 		f.SeasonFolder = t.SeasonFolder
 		f.Template = pinSeason(f.Template, t.Season)
 	}
+	film := isFilmKind(kind)
+	if film && t.Year > 0 {
+		f.Template = pinYear(f.Template, t.Year)
+	}
 	fill := func(dst *string, v string) {
 		if *dst == "" {
 			*dst = v
 		}
 	}
-	fill(&f.RenameProvider, c.RenameProvider)
-	fill(&f.RenameOrdering, c.RenameOrdering)
-	fill(&f.RenameTitleLang, c.RenameTitleLang)
+	if !film {
+		fill(&f.RenameProvider, c.RenameProvider)
+		fill(&f.RenameOrdering, c.RenameOrdering)
+		fill(&f.RenameTitleLang, c.RenameTitleLang)
+		f.AiredMapping = f.AiredMapping || c.AiredMapping
+	}
 	fill(&f.WantDub, c.WantDub)
 	fill(&f.WantSub, c.WantSub)
 	if f.DubLagDays == 0 {
@@ -381,9 +471,6 @@ func (d WatchDefaults) apply(t folderTarget, f *aiWatchFields) {
 	}
 	fill(&f.PlexAudioLang, c.PlexAudioLang)
 	fill(&f.PlexSubLang, c.PlexSubLang)
-	if c.AiredMapping {
-		f.AiredMapping = true
-	}
 }
 
 // matchedKindTitle returns the media kind a remote or local folder was
@@ -453,6 +540,7 @@ func (s *Server) handleWatchDefaultsGet(w http.ResponseWriter, r *http.Request) 
 		}
 		t := s.folderTarget(serverID, p)
 		out.Kind, out.Title, out.Season, out.SeasonFolder, out.LibraryDir = t.Kind, t.Title, t.Season, t.SeasonFolder, t.LibraryDir
+		out.Year = t.Year
 		f := &aiWatchFields{RemotePath: p, Mode: "template", MediaSource: "anilist"}
 		out.WatchDefaults.apply(t, f)
 		out.Fields = f

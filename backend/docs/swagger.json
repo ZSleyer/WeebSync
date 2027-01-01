@@ -3671,6 +3671,10 @@
                     "title": {
                         "description": "Title is the series title of that folder - the catalog match, or the\nguess from the folder name when it is unmatched. It is what a \"title\"\nsubfolder is named after.",
                         "type": "string"
+                    },
+                    "year": {
+                        "description": "Year is the release year of a film's match, 0 for a series and when the\nmatch does not say.",
+                        "type": "integer"
                     }
                 },
                 "required": [
