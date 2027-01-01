@@ -22,7 +22,7 @@ import { FsErrorNote, isFsErrorCode } from './FsErrorNote'
 import PathInput, { trimSlashes } from './PathInput'
 import PlexShowField, { usePlexShow } from './PlexShowField'
 import RenameOptions, {
-  DEFAULT_TEMPLATE,
+  defaultTemplate,
   FromEpisodeField,
   Hint,
   ROW_GRID,
@@ -42,7 +42,7 @@ import {
   useLocalTargetLabel,
   useTargetFolder,
 } from './useTargetFolder'
-import { useFolderKind } from './watchDefaults'
+import { isFilmKind, useFolderKind } from './watchDefaults'
 import './watchForm.css'
 
 export interface WatchFields extends RenameRule {
@@ -179,6 +179,7 @@ export function WatchForm({
   const { data: folder, isPending: folderPending } = useFolderKind(serverId, f.remotePath)
   // books: matched as manga, or found to hold volumes and no video
   const manga = f.mediaSource === 'anilist:manga' || folder?.kind === 'manga'
+  const film = isFilmKind(folder?.kind)
   // correcting the match: the source to search comes from the server, which
   // knows the mark and the library the folder answers to
   const qc = useQueryClient()
@@ -199,6 +200,8 @@ export function WatchForm({
   const matchId = picked ?? initial.mediaId
   const matchSource = (picked !== null && explained?.source) || initial.mediaSource
   const seriesTitle = f.titleOverride || folder?.title || ''
+  // a book or a film has no episodes to count; a number set earlier stays in sight
+  const countsEpisodes = !manga && (!film || f.fromEpisode > 0)
   // undefined while the lookup runs: "no title found" is a claim worth making
   // only once the answer is in, otherwise every open flashes the fallback note
   const shownTitle = f.titleOverride || !folderPending ? seriesTitle : undefined
@@ -320,7 +323,7 @@ export function WatchForm({
       // rename off = keep original names, persist empty rules
       const note = await onSave(
         renameOn
-          ? { ...saved, template: saved.template || (f.mode === 'regex' ? '' : DEFAULT_TEMPLATE) }
+          ? { ...saved, template: saved.template || (f.mode === 'regex' ? '' : defaultTemplate(film, folder?.year)) }
           : { ...saved, template: '', pattern: '', replacement: '' },
       )
       if (note) {
@@ -489,51 +492,55 @@ export function WatchForm({
           )}
         </section>
 
-        <section className="ws-form-sec space-y-3" aria-label={t('watch.sectionMeta')}>
-          <h3 className="ws-form-h">{t('watch.sectionMeta')}</h3>
-          {/* same 50/50 split as every other two-column row in this dialog,
+        {(watchId || countsEpisodes) && (
+          <section className="ws-form-sec space-y-3" aria-label={t('watch.sectionMeta')}>
+            <h3 className="ws-form-h">{t('watch.sectionMeta')}</h3>
+            {/* same 50/50 split as every other two-column row in this dialog,
                 so the column edge never shifts between sections */}
-          {/* the match is the catalogue's: one place to correct it, one
+            {/* the match is the catalogue's: one place to correct it, one
               source it is searched on, whichever page it is opened from */}
-          {watchId && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="min-w-0 text-ctl-sm">
-                {matchId
-                  ? t('watch.matchNow', {
-                      title: folder?.title || initial.remotePath.split('/').pop(),
-                      src: providerName(matchSource),
-                      id: matchId,
-                    })
-                  : t('watch.matchNone')}
-              </p>
-              <Button type="button" size="sm" onClick={() => setMatching(true)}>
-                {t('watch.matchChange')}
-              </Button>
-            </div>
-          )}
-          {/* an explanation that failed (provider down) still opens it, on the
+            {watchId && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 text-ctl-sm">
+                  {matchId
+                    ? t('watch.matchNow', {
+                        title: folder?.title || initial.remotePath.split('/').pop(),
+                        src: providerName(matchSource),
+                        id: matchId,
+                      })
+                    : t('watch.matchNone')}
+                </p>
+                <Button type="button" size="sm" onClick={() => setMatching(true)}>
+                  {t('watch.matchChange')}
+                </Button>
+              </div>
+            )}
+            {/* an explanation that failed (provider down) still opens it, on the
               source the match has: the button is the only way to correct */}
-          {matching && (explained || unexplained) && (
-            <RematchDialog
-              serverId={serverId}
-              item={{
-                entry: { name: initial.remotePath.split('/').pop() ?? '', path: initial.remotePath } as Entry,
-                source: explained?.source || initial.mediaSource,
-              }}
-              onClose={() => setMatching(false)}
-              onPicked={(id) => {
-                setPicked(id)
-                setMatching(false)
-                void qc.invalidateQueries({ queryKey: ['watches'] })
-                void qc.invalidateQueries({ queryKey: ['catalog-explain', serverId, initial.remotePath] })
-                void qc.invalidateQueries({ queryKey: ['watch-defaults', serverId, initial.remotePath] })
-              }}
-            />
-          )}
-          {/* which of the record's episodes the local folder is held against;
+            {matching && (explained || unexplained) && (
+              <RematchDialog
+                serverId={serverId}
+                item={{
+                  entry: { name: initial.remotePath.split('/').pop() ?? '', path: initial.remotePath } as Entry,
+                  source: explained?.source || initial.mediaSource,
+                }}
+                onClose={() => setMatching(false)}
+                onPicked={(id) => {
+                  setPicked(id)
+                  setMatching(false)
+                  void qc.invalidateQueries({ queryKey: ['watches'] })
+                  void qc.invalidateQueries({ queryKey: ['catalog-explain', serverId, initial.remotePath] })
+                  void qc.invalidateQueries({ queryKey: ['watch-defaults', serverId, initial.remotePath] })
+                }}
+              />
+            )}
+            {/* which of the record's episodes the local folder is held against;
               it counts with or without renaming, so it lives here */}
-          {!manga && <FromEpisodeField rule={f} onChange={(patch) => setF({ ...f, ...patch })} idPrefix="watch" />}
-        </section>
+            {countsEpisodes && (
+              <FromEpisodeField rule={f} onChange={(patch) => setF({ ...f, ...patch })} idPrefix="watch" />
+            )}
+          </section>
+        )}
 
         {/* dub, subtitles, Plex tracks and episode names say nothing about a
             book: a manga watch only fetches, under the names it came with */}
@@ -646,7 +653,7 @@ export function WatchForm({
                   // the field would show the default as a placeholder only,
                   // and an empty template is saved as "off"
                   if (e.target.checked && !f.template && !f.pattern)
-                    setF({ ...f, mode: 'template', template: DEFAULT_TEMPLATE })
+                    setF({ ...f, mode: 'template', template: defaultTemplate(film, folder?.year) })
                 }}
               />
 
@@ -659,6 +666,8 @@ export function WatchForm({
                     detected={detected}
                     idPrefix="watch"
                     countField={false}
+                    film={film}
+                    year={folder?.year}
                     seriesQuery={f.remotePath.split('/').filter(Boolean).slice(-1)[0] || ''}
                     seasonFolder={{
                       name: f.localPath.split('/').findLast(Boolean) || '',

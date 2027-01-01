@@ -62,7 +62,11 @@ describe('applyDefaults', () => {
   it('fills the kind folder and naming when nothing was chosen, plus the common blanks', () => {
     const f = applyDefaults(blank, 'movie', d)
     expect([f.localPath, f.subfolder, f.template, f.separator]).toEqual(['Filme', false, '{title}', ''])
-    expect([f.renameProvider, f.renameOrdering, f.renameTitleLang, f.airedMapping, f.wantDub, f.plexSubLang]).toEqual([
+    expect([f.wantDub, f.plexSubLang]).toEqual(['Ger', 'off'])
+    // what resolves a series at the provider is not a film's
+    expect([f.renameProvider, f.renameOrdering, f.renameTitleLang, f.airedMapping]).toEqual(['', '', '', false])
+    const s = applyDefaults(blank, 'anime-series', d)
+    expect([s.renameProvider, s.renameOrdering, s.renameTitleLang, s.airedMapping, s.wantDub, s.plexSubLang]).toEqual([
       'tvdb',
       'official',
       'de-DE',
@@ -91,6 +95,15 @@ describe('applyDefaults', () => {
   it('falls back to the anime series entry for an unknown kind and does nothing without defaults', () => {
     expect(applyDefaults(blank, 'weird', d).localPath).toBe('Anime')
     expect(applyDefaults(blank, 'movie', undefined)).toEqual(blank)
+  })
+  it('keeps the series folder and episode template away from a film without defaults', () => {
+    const f = applyDefaults(blank, 'anime-movie', d)
+    expect([f.localPath, f.template]).toEqual(['', ''])
+  })
+  it('pins a known release year into a film template', () => {
+    const named = { ...d, kinds: { movie: { ...d.kinds.movie!, template: '{title} ({year})' } } }
+    expect(applyDefaults(blank, 'movie', named, { kind: 'movie', year: 2016 }).template).toBe('{title} (2016)')
+    expect(applyDefaults(blank, 'movie', named, { kind: 'movie' }).template).toBe('{title} ({year})')
   })
   it('sends a season to the library folder the show already has, path and template alike', () => {
     const lib = {

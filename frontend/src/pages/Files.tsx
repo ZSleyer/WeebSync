@@ -94,7 +94,7 @@ import PathInput from '../components/PathInput'
 import FileIcon from '../components/FileIcon'
 import PageActions, { PageToolbar, WIDE_MQ } from '../components/PageActions'
 import { TrashButton } from './Trash'
-import RenameOptions, { DEFAULT_TEMPLATE, type RenameProfile, type RenameRule } from '../components/RenameOptions'
+import RenameOptions, { defaultTemplate, type RenameProfile, type RenameRule } from '../components/RenameOptions'
 import RenamePreview from '../components/RenamePreview'
 import { useRenamePreview } from '../components/useRenamePreview'
 import {
@@ -110,7 +110,7 @@ import { useBookmarks } from '../components/bookmarks'
 import SubfolderChoice from '../components/SubfolderChoice'
 import UpcomingSeason from '../components/UpcomingSeason'
 import WatchDialog, { WatchForm, type WatchFields } from '../components/WatchDialog'
-import { applyDefaults, useFolderKind, useWatchDefaults } from '../components/watchDefaults'
+import { applyDefaults, isFilmKind, useFolderKind, useWatchDefaults } from '../components/watchDefaults'
 import { useConfirm } from '../components/confirm'
 import { useAuth, useProviders } from '../hooks'
 import { SkeletonRows } from '../components/Loading'
@@ -387,6 +387,8 @@ export default function Files() {
     onSeparator: setSubSep,
     title: syncTitle,
     seed,
+    film: isFilmKind(syncKind?.kind),
+    year: syncKind?.year,
     pending: enqueue.isPending,
     onConfirm: (rename: RenameRule | null) => {
       enqueue.mutate({ entry, rename })
@@ -2155,6 +2157,9 @@ interface SyncFormProps {
   onClose: () => void
   /** the user's defaults for this folder's kind, applied on open */
   seed?: WatchFields
+  /** the entry is a film, and its release year when the match names one */
+  film: boolean
+  year?: number
 }
 
 function SyncDialog(props: SyncFormProps) {
@@ -2185,6 +2190,8 @@ function SyncForm({
   onConfirm,
   onClose,
   seed,
+  film,
+  year,
   inPage,
   className = '',
 }: SyncFormProps & Partial<CardViewProps>) {
@@ -2295,7 +2302,7 @@ function SyncForm({
               setRenameOn(e.target.checked)
               // the default is a placeholder only: left empty, nothing was renamed
               if (e.target.checked && !rule.template && !rule.pattern)
-                setRule({ ...rule, mode: 'template', template: DEFAULT_TEMPLATE })
+                setRule({ ...rule, mode: 'template', template: defaultTemplate(film, year) })
             }}
           />
           {renameOn && (
@@ -2305,6 +2312,8 @@ function SyncForm({
               caps={caps}
               detected={detected}
               idPrefix="sync"
+              film={film}
+              year={year}
               seriesQuery={
                 entry.isDir ? entry.name : entry.path.split('/').filter(Boolean).slice(-2, -1)[0] || entry.name
               }

@@ -6,9 +6,10 @@ import { FolderOpen } from 'lucide-react'
 import { Button, IconButton, Segmented, Select, SettingsField } from 'fluid-lycoris'
 import { api, type KindDefaults, type WatchDefaults } from '../../api'
 import SubfolderChoice from '../../components/SubfolderChoice'
+import { isFilmKind } from '../../components/watchDefaults'
 import { LocalPicker } from '../../components/FileBrowser'
 import PathInput, { trimSlashes } from '../../components/PathInput'
-import { PRESETS, TITLE_LANGS } from '../../components/RenameOptions'
+import { DEFAULT_TEMPLATE, FILM_PRESETS, PRESETS, TITLE_LANGS } from '../../components/RenameOptions'
 import { UnsavedGuard } from '../../hooks/useUnsavedGuard'
 import { SaveBarView, useSettingsForm } from './useSettingsForm'
 import { GlobalLimitInput } from '../../components/QueueManager'
@@ -111,6 +112,7 @@ export default function SyncDefaults() {
   })
 
   const k = form.kinds[kind] ?? EMPTY_KIND
+  const film = isFilmKind(kind)
   const setKindField = (patch: Partial<KindDefaults>) =>
     setForm({ ...form, kinds: { ...form.kinds, [kind]: { ...k, ...patch } } })
   const setCommon = (patch: Partial<WatchDefaults['common']>) =>
@@ -174,14 +176,14 @@ export default function SyncDefaults() {
         />
         <TextSetting
           label={t('rename.template')}
-          hint={`${t('watch.templatePadHint')} ${t('watch.templateHint')}`}
+          hint={film ? t('watch.templateHintFilm') : `${t('watch.templatePadHint')} ${t('watch.templateHint')}`}
           mono
           value={k.template}
-          placeholder="{title} - S{season:02}E{episode:02}"
+          placeholder={film ? FILM_PRESETS[0].patch.template : DEFAULT_TEMPLATE}
           onChange={(v) => setKindField({ template: v })}
         />
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {PRESETS.map((p) => (
+          {(film ? FILM_PRESETS : PRESETS).map((p) => (
             <Button key={p.key} size="sm" onClick={() => setKindField({ separator: '', ...p.patch })}>
               {t(p.key)}
             </Button>

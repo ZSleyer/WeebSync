@@ -45,10 +45,21 @@ const initial = {
   plexSubLang: '',
 } as WatchFields
 
-function setup(onSave: (f: WatchFields) => Promise<void | string>, over: Partial<WatchFields> = {}, watchId?: number) {
+function setup(
+  onSave: (f: WatchFields) => Promise<void | string>,
+  over: Partial<WatchFields> = {},
+  watchId?: number,
+  folder: object = [],
+) {
   vi.spyOn(api, 'get').mockImplementation(
     async (url: string) =>
-      (url.includes('/languages') ? { dub: [], sub: [] } : url.includes('explain') ? { source: 'tmdb' } : []) as never,
+      (url.includes('/languages')
+        ? { dub: [], sub: [] }
+        : url.includes('explain')
+          ? { source: 'tmdb' }
+          : url.includes('watch-defaults')
+            ? folder
+            : []) as never,
   )
   vi.spyOn(api, 'post').mockResolvedValue([] as never)
   render(
@@ -78,6 +89,20 @@ describe('WatchForm', () => {
     save()
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(onSave.mock.calls[0][0]).toMatchObject({ template: '{title} - S{season:02}E{episode:02}' })
+  })
+
+  it('names a film like a film', async () => {
+    const onSave = vi.fn(async (_f: WatchFields) => undefined)
+    const save = setup(onSave, {}, undefined, { kind: 'anime-movie', title: 'Film', year: 2016 })
+    await waitFor(() => expect(screen.queryByLabelText('watch.fromEpisode')).toBeNull())
+    fireEvent.click(screen.getByRole('switch', { name: 'watch.renameToggle' }))
+    expect(screen.getByLabelText('watch.template')).toHaveValue('{title} (2016)')
+    expect(screen.queryByRole('button', { name: 'rename.presetPlex' })).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'watch.airedMapping' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'rename.presetFilmTags' }))
+    save()
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect(onSave.mock.calls[0][0]).toMatchObject({ template: '{title} (2016) [{dub}][{resolution}]' })
   })
 
   it('does not drop a regex rule without a pattern silently', async () => {

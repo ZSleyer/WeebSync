@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, type WatchDefaults } from '../api'
 import type { WatchFields } from './WatchDialog'
+import { pinYear } from './RenameOptions'
 import { pinSeason, seasonInPath } from './useTargetFolder'
 
 export type WatchKind = keyof WatchDefaults['kinds']
+const KINDS: WatchKind[] = ['anime-series', 'anime-movie', 'series', 'movie']
 
 // The user's auto-sync defaults (settings › auto-sync defaults), cached for
 // the session: every dialog that opens without a plan of its own reads them.
@@ -26,7 +28,12 @@ export interface FolderTarget {
   seasonFolder?: string
   /** the show root the library holds; the sync goes there, not to the kind's default */
   libraryDir?: string
+  /** a film's release year from its match */
+  year?: number
 }
+
+/** Whether a folder's kind is one of the two film kinds. */
+export const isFilmKind = (kind: string | undefined) => !!kind?.endsWith('movie')
 
 // What the catalog knows about a remote folder, from the same endpoint as the
 // defaults; anime series when unmatched.
@@ -61,7 +68,9 @@ export function applyDefaults(
   folder?: FolderTarget,
 ): WatchFields {
   const out = { ...f }
-  const k = d?.kinds[(kind as WatchKind) ?? 'anime-series'] ?? d?.kinds['anime-series']
+  // only an unknown kind reads the anime series entry: a film without defaults
+  // of its own must not inherit an episode template or the series folder
+  const k = d?.kinds[KINDS.find((c) => c === kind) ?? 'anime-series']
   if (k && !out.template) {
     out.template = k.template
     out.separator = k.separator
@@ -82,19 +91,24 @@ export function applyDefaults(
     out.seasonFolder = folder.seasonFolder
     out.template = pinSeason(out.template, folder.season)
   }
+  const film = isFilmKind(kind)
+  if (film) out.template = pinYear(out.template, folder?.year)
   if (!d) return out
   const c = d.common
   const fill = <K extends keyof WatchFields & keyof WatchDefaults['common']>(key: K) => {
     if (!out[key] && c[key]) (out as Record<K, WatchFields[K]>)[key] = c[key] as WatchFields[K]
   }
-  fill('renameProvider')
-  fill('renameOrdering')
-  fill('renameTitleLang')
+  // these resolve a series at the provider; a film would get a show's title
+  if (!film) {
+    fill('renameProvider')
+    fill('renameOrdering')
+    fill('renameTitleLang')
+    if (c.airedMapping) out.airedMapping = true
+  }
   fill('wantDub')
   fill('wantSub')
   if (!out.dubLagDays && c.dubLagDays) out.dubLagDays = c.dubLagDays
   fill('plexAudioLang')
   fill('plexSubLang')
-  if (c.airedMapping) out.airedMapping = true
   return out
 }

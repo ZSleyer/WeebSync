@@ -57,6 +57,23 @@ export const PRESETS = [
   { key: 'rename.presetTags', patch: { template: '{title} - S{season:02}E{episode:02} [{dub}][{resolution}]' } },
 ]
 
+// a film has no season and no episode
+export const FILM_PRESETS = [
+  { key: 'rename.presetFilmPlex', patch: { template: '{title} ({year})' } },
+  { key: 'rename.presetFilmTitle', patch: { template: '{title}' } },
+  { key: 'rename.presetFilmTags', patch: { template: '{title} ({year}) [{dub}][{resolution}]' } },
+]
+
+// pinYear writes a film's release year into {year}: the rename engine reads it
+// off the file name, and many a film's file does not name one.
+export const pinYear = (template: string, year?: number) =>
+  year ? template.replaceAll('{year}', String(year)) : template
+
+/** The template renaming starts from. Without a known year a film is named
+ *  after its title alone: a {year} nothing answers would rename nothing. */
+export const defaultTemplate = (film: boolean, year?: number) =>
+  !film ? DEFAULT_TEMPLATE : year ? `{title} (${year})` : '{title}'
+
 // a folder like "Season 3" / "S02" / "Specials" - nesting "Season NN/" inside
 // one of those is almost never what the user wants
 const SEASON_FOLDER = /(?:season|staffel|saison|temporada|stagione)\s*\d+|^s\d{1,2}$|special/i
@@ -180,7 +197,15 @@ export function SeriesPicker({
 // TitleSearch is an AniList search box that fills the title override. Fully
 // keyboard accessible: results are focusable buttons, the list closes only
 // when focus leaves the whole widget (WCAG 2.1.1).
-export function TitleSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function TitleSearch({
+  value,
+  onChange,
+  film = false,
+}: {
+  value: string
+  onChange: (v: string) => void
+  film?: boolean
+}) {
   const { t } = useTranslation()
   const [results, setResults] = useState<Media[]>([])
   const [open, setOpen] = useState(false)
@@ -230,7 +255,7 @@ export function TitleSearch({ value, onChange }: { value: string; onChange: (v: 
         type="text"
         className="mt-1"
         value={value}
-        placeholder={t('rename.titlePlaceholder')}
+        placeholder={t(film ? 'rename.titlePlaceholderFilm' : 'rename.titlePlaceholder')}
         aria-expanded={open}
         onChange={(e) => search(e.target.value)}
       />
@@ -295,6 +320,8 @@ export default function RenameOptions({
   seriesQuery,
   seasonFolder,
   countField = true,
+  film = false,
+  year,
 }: {
   rule: RenameRule
   onChange: (patch: Partial<RenameRule>) => void
@@ -309,6 +336,10 @@ export default function RenameOptions({
   // "count from episode N" is about counting, not naming; the watch dialog
   // shows it outside the rename options, so it stays visible with rename off
   countField?: boolean
+  // a film: no episode presets, no counting, no series at a provider
+  film?: boolean
+  // the film's release year, for presets that carry it
+  year?: number
 }) {
   const { t } = useTranslation()
   const [pickOpen, setPickOpen] = useState(false)
@@ -340,20 +371,27 @@ export default function RenameOptions({
           <div>
             <div className="t-help-cap mb-1 w-fit text-xs text-t-muted">
               <label htmlFor={`${idPrefix}-template`}>{t('watch.template')}</label>
-              <Hint text={`${t('watch.templatePadHint')} ${t('watch.templateHint')}`} about={t('watch.template')} />
+              <Hint
+                text={film ? t('watch.templateHintFilm') : `${t('watch.templatePadHint')} ${t('watch.templateHint')}`}
+                about={t('watch.template')}
+              />
             </div>
             <Input
               id={`${idPrefix}-template`}
               kind="code"
               className="font-mono"
-              placeholder={DEFAULT_TEMPLATE}
+              placeholder={defaultTemplate(film, year)}
               value={rule.template}
               onChange={(e) => onChange({ template: e.target.value })}
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {PRESETS.map((p) => (
-              <Button key={p.key} size="sm" onClick={() => onChange(p.patch)}>
+            {(film ? FILM_PRESETS : PRESETS).map((p) => (
+              <Button
+                key={p.key}
+                size="sm"
+                onClick={() => onChange(film ? { template: pinYear(p.patch.template, year) } : p.patch)}
+              >
                 {t(p.key)}
               </Button>
             ))}
@@ -376,7 +414,7 @@ export default function RenameOptions({
                 <option value="-">{t('rename.sepDash')}</option>
               </Select>
             </div>
-            <TitleSearch value={rule.titleOverride} onChange={(v) => onChange({ titleOverride: v })} />
+            <TitleSearch film={film} value={rule.titleOverride} onChange={(v) => onChange({ titleOverride: v })} />
           </div>
         </>
       ) : (
@@ -404,9 +442,13 @@ export default function RenameOptions({
         </div>
       )}
 
-      {countField && <FromEpisodeField rule={rule} onChange={onChange} idPrefix={idPrefix} />}
+      {countField && (!film || rule.fromEpisode > 0) && (
+        <FromEpisodeField rule={rule} onChange={onChange} idPrefix={idPrefix} />
+      )}
 
-      {rule.mode === 'template' && (
+      {/* a film has no series to bind; what an older rule still carries stays
+          in sight, so it can be switched off */}
+      {rule.mode === 'template' && (!film || rule.renameTitleLang !== '' || rule.airedMapping) && (
         <div className="space-y-4 border-t border-border-subtle pt-4">
           {/* localized provider title as {title} - independent of aired mapping */}
           <div className="text-xs text-t-muted">
