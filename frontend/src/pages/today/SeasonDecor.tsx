@@ -110,7 +110,6 @@ export function SeasonEdge() {
             strokeWidth=".5"
             d="M0 15C10 14 15 11 24 11 32 11 35 7 45 7 54 7 57 4 67 4 76 4 79 1 88 1 95 1 100 4 100 8V16C97 19 93 19 90 16.5 86 15.5 83 19 78 16 60 15.5 30 16 0 15Z"
           />
-          <path fill="none" stroke="#c4d5e4" strokeWidth=".7" d="M30 14C45 13 60 12 92 12" />
         </svg>
       )}
       {kind === 'leaves' &&
