@@ -48,7 +48,7 @@ export default function Servers() {
     onSettled: () => qc.invalidateQueries({ queryKey: ['servers'] }),
   })
 
-  // 409 on /test = SSH host key unknown or changed; the test itself never
+  // 409 on /test = SSH host key or FTPS certificate unknown or changed; the test itself never
   // trusts anything - the user reviews old/new fingerprints and accepts or
   // rejects explicitly
   const [keyConflict, setKeyConflict] = useState<Record<number, KeyConflict | undefined>>({})
@@ -129,13 +129,14 @@ export default function Servers() {
               <span aria-live="polite">{status(s.id)}</span>
             </div>
             {/* the key WeebSync trusts for this server; a check that meets another one asks right below */}
-            {s.protocol === 'sftp' && (
+            {/* an FTPS server has one only when its certificate was accepted by hand */}
+            {(s.protocol === 'sftp' || s.hostKey) && (
               <details className="srv-key">
                 <summary>
-                  {t('servers.hostKeys')}
+                  {t(s.protocol === 'sftp' ? 'servers.hostKeys' : 'servers.certPinned')}
                   {!s.hostKey && <span className="text-warn"> · {t('servers.hostKeyNone')}</span>}
                 </summary>
-                <p>{t('servers.hostKeysHint')}</p>
+                <p>{t(s.protocol === 'sftp' ? 'servers.hostKeysHint' : 'servers.certPinnedHint')}</p>
                 {s.hostKey && <code className="block font-mono text-ctl-sm break-all text-t-muted">{s.hostKey}</code>}
               </details>
             )}

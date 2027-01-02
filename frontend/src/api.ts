@@ -252,7 +252,7 @@ export type SearchResult = Schemas['api.ServerSearchResponse']
 export type RenamePair = Schemas['api.renamePair']
 
 // KeyConflict is the 409 body a dial returns when the server's SSH host key
-// is not trusted yet or has changed: the fingerprints to review and the key
+// or FTPS certificate is not trusted yet or has changed: the fingerprints to review and the key
 // that "accept" pins.
 export type KeyConflict = Schemas['api.HostKeyConflict']
 
@@ -315,6 +315,8 @@ const ERROR_KEYS: Record<string, string> = {
   'another download for the same file is still in the queue': 'errors.targetBusy',
   'ssh host key not trusted yet - review its fingerprint and accept it': 'errors.hostKeyUnknown',
   'ssh host key mismatch - server changed or MITM': 'errors.hostKeyChanged',
+  'server certificate not trusted - review its fingerprint and accept it': 'errors.certUnknown',
+  'server certificate changed - server renewed it or MITM': 'errors.certChanged',
   // the Plex watchlist when plex.tv no longer accepts the linked account (403)
   'plex.tv link expired, link the account again': 'errors.plexLinkExpired',
   // signing in to a media server whose connection the environment fixes (409)

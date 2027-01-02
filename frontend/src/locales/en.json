@@ -41,6 +41,8 @@
     "targetBusy": "Another download for the same file is still in the queue. Let it finish or cancel it first.",
     "hostKeyUnknown": "The server's SSH host key is not trusted yet. Run the connection test in the server settings to check and accept it, then try again.",
     "hostKeyChanged": "The server's SSH host key has changed. Review it with the connection test in the server settings before trying again.",
+    "certUnknown": "The server's certificate is not trusted yet. Run the connection test in the server settings to check and accept it, then try again.",
+    "certChanged": "The server's certificate has changed. Review it with the connection test in the server settings before trying again.",
     "plexLinkExpired": "Plex no longer accepts the linked account. Link Plex again in the settings.",
     "plexEnvSet": "The Plex connection is set by the PLEX_URL and PLEX_TOKEN environment variables. Change it there.",
     "jellyfinEnvSet": "The Jellyfin connection is set by the JELLYFIN_URL and JELLYFIN_TOKEN environment variables. Change it there.",
@@ -2594,7 +2596,7 @@
       "testing": "Testing the encrypted connection…",
       "done": "Done. The server now connects over FTPS (port {{port}}).",
       "errAuth": "The server rejected the login. Check the username and password in the server settings.",
-      "errCert": "The server's certificate is not trusted (self-signed, expired or for another name). Switching without a connection keeps it failing until the certificate is fixed.",
+      "errCert": "The server's certificate is not trusted (self-signed, expired or for another name). If you want to trust it anyway, switch without a connection and run the test afterwards: it lets you check and accept the certificate.",
       "errTls": "The server does not offer encrypted FTP on this port (AUTH TLS refused or no TLS).",
       "trySftp": "If your host offers SFTP, that is the better choice: add it in the server settings.",
       "saveAnyway": "Switch without a connection",
@@ -2653,7 +2655,18 @@
     "hostKeyNew": "New",
     "hostKeyAccept": "Accept",
     "hostKeyReject": "Reject",
-    "hostKeyRejected": "Host key rejected - nothing was saved.",
+    "hostKeyRejected": "Rejected, nothing was saved.",
+    "certUnknown": "This server's certificate cannot be verified: it is self-signed, expired or issued for another name. Compare the fingerprint with the one from your provider. If you trust someone else's certificate, they can read your password and files.",
+    "certChanged": "The server presents a different certificate from the one you trust. Only accept it if your provider renewed it or you changed the address or port. Otherwise someone may be listening in.",
+    "certSubject": "Issued to",
+    "certIssuer": "Issuer",
+    "certSelfSigned": "self-signed",
+    "certValid": "Valid",
+    "certRange": "{{from}} to {{to}}",
+    "certExpired": "expired",
+    "certAccept": "Trust anyway",
+    "certPinned": "Certificate accepted by hand",
+    "certPinnedHint": "WeebSync could not verify this certificate and trusts it because you accepted it. If the server presents another one, every connection stops until you have reviewed it.",
     "localColorHint": "The colour local files take where several sources meet, for example in the search. Applies to this device only."
   },
   "reader": {
@@ -3007,8 +3020,8 @@
       "fix": "Only an admin may replace a file in the library that your own latest download did not put there. Ask an admin, or pick a different target."
     },
     "host_key": {
-      "what": "The server's SSH host key is not trusted yet, or it changed.",
-      "fix": "Open the server in the settings and run the connection test: it shows the key's fingerprint for you to check and accept. Then retry the download."
+      "what": "The server's host key or certificate is not trusted yet, or it changed.",
+      "fix": "Open the server in the settings and run the connection test: it shows the fingerprint for you to check and accept. Then retry the download."
     },
     "plain_ftp": {
       "what": "The server is set up with plain FTP, which would send the password unencrypted.",

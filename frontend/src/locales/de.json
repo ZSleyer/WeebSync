@@ -41,6 +41,8 @@
     "targetBusy": "Für dieselbe Datei steht schon ein anderer Download in der Warteschlange. Lass ihn fertig laufen oder brich ihn zuerst ab.",
     "hostKeyUnknown": "Der SSH-Host-Key des Servers ist noch nicht bestätigt. Prüfe und bestätige ihn mit dem Verbindungstest in den Servereinstellungen und versuche es dann erneut.",
     "hostKeyChanged": "Der SSH-Host-Key des Servers hat sich geändert. Prüfe ihn mit dem Verbindungstest in den Servereinstellungen, bevor du es erneut versuchst.",
+    "certUnknown": "Das Zertifikat des Servers ist noch nicht bestätigt. Prüfe und bestätige es mit dem Verbindungstest in den Servereinstellungen und versuche es dann erneut.",
+    "certChanged": "Das Zertifikat des Servers hat sich geändert. Prüfe es mit dem Verbindungstest in den Servereinstellungen, bevor du es erneut versuchst.",
     "plexLinkExpired": "Plex akzeptiert das verknüpfte Konto nicht mehr. Verknüpfe Plex in den Einstellungen erneut.",
     "plexEnvSet": "Die Plex-Verbindung ist über die Umgebungsvariablen PLEX_URL und PLEX_TOKEN festgelegt. Ändere sie dort.",
     "jellyfinEnvSet": "Die Jellyfin-Verbindung ist über die Umgebungsvariablen JELLYFIN_URL und JELLYFIN_TOKEN festgelegt. Ändere sie dort.",
@@ -2594,7 +2596,7 @@
       "testing": "Verschlüsselte Verbindung wird getestet…",
       "done": "Fertig. Der Server verbindet sich jetzt über FTPS (Port {{port}}).",
       "errAuth": "Der Server hat die Anmeldung abgelehnt. Prüfe Benutzername und Passwort in den Servereinstellungen.",
-      "errCert": "Dem Zertifikat des Servers wird nicht vertraut (selbstsigniert, abgelaufen oder für einen anderen Namen). Ohne Verbindung umzustellen lässt die Verbindung weiter scheitern, bis das Zertifikat behoben ist.",
+      "errCert": "Dem Zertifikat des Servers wird nicht vertraut (selbstsigniert, abgelaufen oder für einen anderen Namen). Willst du ihm trotzdem vertrauen, stelle ohne Verbindung um und starte danach den Test: Dort kannst du das Zertifikat prüfen und bestätigen.",
       "errTls": "Der Server bietet auf diesem Port kein verschlüsseltes FTP an (AUTH TLS abgelehnt oder kein TLS).",
       "trySftp": "Bietet dein Anbieter SFTP an, ist das die bessere Wahl: Lege es in den Servereinstellungen an.",
       "saveAnyway": "Ohne Verbindung umstellen",
@@ -2653,7 +2655,18 @@
     "hostKeyNew": "Neu",
     "hostKeyAccept": "Akzeptieren",
     "hostKeyReject": "Ablehnen",
-    "hostKeyRejected": "Host-Key abgelehnt - es wurde nichts gespeichert.",
+    "hostKeyRejected": "Abgelehnt, es wurde nichts gespeichert.",
+    "certUnknown": "Das Zertifikat dieses Servers lässt sich nicht überprüfen: Es ist selbstsigniert, abgelaufen oder für einen anderen Namen ausgestellt. Vergleiche den Fingerprint mit dem deines Anbieters. Vertraust du einem fremden Zertifikat, kann jemand dein Passwort und deine Dateien mitlesen.",
+    "certChanged": "Der Server zeigt ein anderes Zertifikat als das, dem du vertraust. Akzeptiere es nur, wenn dein Anbieter es erneuert hat oder du Adresse oder Port geändert hast. Sonst liest vielleicht jemand mit.",
+    "certSubject": "Ausgestellt für",
+    "certIssuer": "Aussteller",
+    "certSelfSigned": "selbstsigniert",
+    "certValid": "Gültig",
+    "certRange": "{{from}} bis {{to}}",
+    "certExpired": "abgelaufen",
+    "certAccept": "Trotzdem vertrauen",
+    "certPinned": "Zertifikat von Hand bestätigt",
+    "certPinnedHint": "WeebSync konnte dieses Zertifikat nicht überprüfen und vertraut ihm, weil du es bestätigt hast. Zeigt der Server ein anderes, stoppt jede Verbindung, bis du es geprüft hast.",
     "localColorHint": "Die Farbe, in der lokale Dateien erscheinen, wo mehrere Quellen zusammenkommen, etwa in der Suche. Gilt nur für dieses Gerät."
   },
   "reader": {
@@ -3007,8 +3020,8 @@
       "fix": "Eine Datei in der Bibliothek, die nicht aus deinem eigenen letzten Download stammt, darf nur ein Admin ersetzen. Frag einen Admin oder wähle ein anderes Ziel."
     },
     "host_key": {
-      "what": "Der SSH-Host-Key des Servers ist noch nicht bestätigt oder hat sich geändert.",
-      "fix": "Öffne den Server in den Einstellungen und starte den Verbindungstest: Er zeigt den Fingerprint des Schlüssels zum Prüfen und Bestätigen. Danach den Download wiederholen."
+      "what": "Der Host-Key oder das Zertifikat des Servers ist noch nicht bestätigt oder hat sich geändert.",
+      "fix": "Öffne den Server in den Einstellungen und starte den Verbindungstest: Er zeigt den Fingerprint zum Prüfen und Bestätigen. Danach den Download wiederholen."
     },
     "plain_ftp": {
       "what": "Der Server ist mit unverschlüsseltem FTP eingerichtet, das Passwort ginge im Klartext übers Netz.",
