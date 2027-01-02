@@ -309,6 +309,14 @@ export interface Schemas {
   'api.CancelResponse': {
     canceled: number
   }
+  'api.CertInfo': {
+    expired: boolean
+    issuer: string
+    notAfter: string
+    notBefore: string
+    selfSigned: boolean
+    subject: string
+  }
   'api.CommonDefaults': {
     airedMapping: boolean
     /**
@@ -589,13 +597,18 @@ export interface Schemas {
   }
   'api.HostKeyConflict': {
     /**
-     * Code is host_key_unknown (first contact) or host_key_mismatch.
+     * Cert is set with the cert_ codes only.
      */
-    code: "host_key_mismatch" | "host_key_unknown"
+    cert?: Schemas['api.CertInfo']
+    /**
+     * Code is host_key_unknown (first contact) or host_key_mismatch for SSH,
+     * cert_unknown or cert_mismatch (another one was accepted) for FTPS.
+     */
+    code: "host_key_mismatch" | "host_key_unknown" | "cert_mismatch" | "cert_unknown"
     error: string
     newFingerprint: string
     /**
-     * NewKey is the offered key (base64); echo it back to /trust-hostkey on
+     * NewKey is the offered key (base64) or certificate pin; echo it back to /trust-hostkey on
      * accept so exactly the reviewed key gets pinned.
      */
     newKey: string
@@ -1276,7 +1289,7 @@ export interface Schemas {
   }
   'api.TrustHostKeyInput': {
     /**
-     * Key is the base64 host key from the failed test's newKey field.
+     * Key is the host key or certificate pin from the failed test's newKey field.
      */
     key: string
   }
@@ -3106,7 +3119,9 @@ export interface Schemas {
     color: string
     host: string
     /**
-     * HostKey is the pinned SSH host key's fingerprint, empty while none is trusted
+     * HostKey is the fingerprint of the pinned SSH host key, or of the FTPS
+     * certificate the user accepted although it does not verify; empty while
+     * there is none
      */
     hostKey?: string
     /**

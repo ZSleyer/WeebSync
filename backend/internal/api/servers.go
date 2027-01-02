@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/x509"
 	"database/sql"
@@ -29,7 +30,9 @@ type serverInfo struct {
 	MaxConnections int    `json:"maxConnections"`
 	Icon           string `json:"icon"`  // one of serverIcons, empty = the name stands alone
 	Color          string `json:"color"` // one of serverColors, empty = picked from the id
-	// HostKey is the pinned SSH host key's fingerprint, empty while none is trusted
+	// HostKey is the fingerprint of the pinned SSH host key, or of the FTPS
+	// certificate the user accepted although it does not verify; empty while
+	// there is none
 	HostKey string `json:"hostKey,omitempty" example:"ssh-ed25519 SHA256:..."`
 }
 
@@ -232,9 +235,12 @@ func (s *Server) handleServerUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
+		// an SSH key and a certificate pin say nothing about each other: a
+		// changed protocol starts over
 		var err error
-		res, err = s.DB.Exec(`UPDATE servers SET name=?, protocol=?, host=?, port=?, username=?, root_path=?, max_connections=?, icon=?, color=?
-			WHERE id=? AND user_id=?`, in.Name, in.Protocol, in.Host, in.Port, in.Username, in.RootPath, in.MaxConnections, in.Icon, in.Color, id, u.ID)
+		res, err = s.DB.Exec(`UPDATE servers SET name=?, protocol=?, host=?, port=?, username=?, root_path=?, max_connections=?, icon=?, color=?,
+			host_key=CASE WHEN protocol=? THEN host_key ELSE '' END
+			WHERE id=? AND user_id=?`, in.Name, in.Protocol, in.Host, in.Port, in.Username, in.RootPath, in.MaxConnections, in.Icon, in.Color, in.Protocol, id, u.ID)
 		if err != nil {
 			dbErr(w, err)
 			return
@@ -424,33 +430,46 @@ func (s *Server) handleServerDelete(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, OkResponse{Status: "ok"})
 }
 
+// CertInfo describes a certificate that does not verify, for the review.
+type CertInfo struct {
+	Subject    string    `json:"subject" example:"CN=example.com"`
+	Issuer     string    `json:"issuer" example:"CN=example.com"`
+	NotBefore  time.Time `json:"notBefore"`
+	NotAfter   time.Time `json:"notAfter"`
+	SelfSigned bool      `json:"selfSigned"`
+	Expired    bool      `json:"expired"`
+}
+
 // HostKeyConflict is returned (409) by handleServerTest when the server's SSH
-// host key is unknown or changed, so the UI can show both fingerprints and let
+// host key is unknown or changed, or its FTPS certificate does not verify, so the UI can show both fingerprints and let
 // the user explicitly accept or reject the offered key.
 type HostKeyConflict struct {
 	Error string `json:"error"`
-	// Code is host_key_unknown (first contact) or host_key_mismatch.
-	Code string `json:"code" enums:"host_key_mismatch,host_key_unknown" example:"host_key_mismatch"`
-	// NewKey is the offered key (base64); echo it back to /trust-hostkey on
+	// Code is host_key_unknown (first contact) or host_key_mismatch for SSH,
+	// cert_unknown or cert_mismatch (another one was accepted) for FTPS.
+	Code string `json:"code" enums:"host_key_mismatch,host_key_unknown,cert_mismatch,cert_unknown" example:"host_key_mismatch"`
+	// NewKey is the offered key (base64) or certificate pin; echo it back to /trust-hostkey on
 	// accept so exactly the reviewed key gets pinned.
 	NewKey         string `json:"newKey"`
 	NewFingerprint string `json:"newFingerprint" example:"ssh-ed25519 SHA256:..."`
 	// OldFingerprint is empty on first contact.
 	OldFingerprint string `json:"oldFingerprint,omitempty"`
+	// Cert is set with the cert_ codes only.
+	Cert *CertInfo `json:"cert,omitempty"`
 }
 
 // handleServerTest dials the server and lists its root to validate the config.
 // It never pins a host key itself - an untrusted key comes back as 409 with
 // fingerprints, and only /trust-hostkey (explicit user accept) pins it.
 // @Summary  Test server connection
-// @Description Dials the server and lists its root path to validate the stored configuration. Never pins a host key; an unknown or changed SSH host key is reported as 409 with old/new fingerprints for explicit accept via /trust-hostkey.
+// @Description Dials the server and lists its root path to validate the stored configuration. Never pins a host key; an unknown or changed SSH host key, or an FTPS certificate that does not verify, is reported as 409 with old/new fingerprints for explicit accept via /trust-hostkey.
 // @Tags     Servers
 // @Produce  json
 // @Param    id path int true "Server ID"
 // @Success  200 {object} OkResponse
 // @Failure  401 {object} ErrorResponse
 // @Failure  404 {object} ErrorResponse
-// @Failure  409 {object} HostKeyConflict "SSH host key unknown or changed"
+// @Failure  409 {object} HostKeyConflict "SSH host key or FTPS certificate not trusted"
 // @Failure  500 {object} ErrorResponse
 // @Failure  502 {object} ErrorResponse
 // @Security CookieAuth
@@ -489,8 +508,8 @@ func (s *Server) handleServerTest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, OkResponse{Status: "ok"})
 }
 
-// writeDialErr reports a DialServer failure. A host key that is not trusted
-// yet, or one that changed, goes out as 409 with the fingerprints, so the page
+// writeDialErr reports a DialServer failure. A host key or certificate that is
+// not trusted yet, or one that changed, goes out as 409 with the fingerprints, so the page
 // that ran into it can offer the review right there - the connection test in
 // the settings was the only place that did, and a listing that just said
 // "not trusted yet" sent the user looking for it. Unknown server 404, the
@@ -498,11 +517,21 @@ func (s *Server) handleServerTest(w http.ResponseWriter, r *http.Request) {
 func writeDialErr(w http.ResponseWriter, err error) {
 	var hk *remote.HostKeyError
 	if errors.As(err, &hk) {
-		c := HostKeyConflict{Error: err.Error(), Code: "host_key_mismatch", NewKey: hk.Offered}
+		c := HostKeyConflict{Error: err.Error(), NewKey: hk.Offered}
+		kind := "host_key"
+		if hk.Cert != nil {
+			kind = "cert"
+			c.Error = hk.Error()
+			c.Cert = &CertInfo{Subject: hk.Cert.Subject.String(), Issuer: hk.Cert.Issuer.String(),
+				NotBefore: hk.Cert.NotBefore, NotAfter: hk.Cert.NotAfter,
+				SelfSigned: bytes.Equal(hk.Cert.RawSubject, hk.Cert.RawIssuer),
+				Expired:    time.Now().After(hk.Cert.NotAfter)}
+		}
 		c.NewFingerprint, _ = remote.KeyLabel(hk.Offered)
 		if hk.Stored == "" {
-			c.Code = "host_key_unknown"
+			c.Code = kind + "_unknown"
 		} else {
+			c.Code = kind + "_mismatch"
 			c.OldFingerprint, _ = remote.KeyLabel(hk.Stored)
 		}
 		writeJSON(w, http.StatusConflict, c)
@@ -517,7 +546,7 @@ func writeDialErr(w http.ResponseWriter, err error) {
 
 // TrustHostKeyInput carries the host key the user reviewed and accepted.
 type TrustHostKeyInput struct {
-	// Key is the base64 host key from the failed test's newKey field.
+	// Key is the host key or certificate pin from the failed test's newKey field.
 	Key string `json:"key"`
 }
 
@@ -526,7 +555,7 @@ type TrustHostKeyInput struct {
 // TOFU re-learn) means a key that changes again between review and accept
 // fails the next connect instead of being trusted silently.
 // @Summary  Trust host key
-// @Description Pins the SSH host key the user explicitly accepted after reviewing its fingerprint.
+// @Description Pins the SSH host key, or the FTPS certificate that does not verify, the user explicitly accepted after reviewing its fingerprint.
 // @Tags     Servers
 // @Accept   json
 // @Produce  json

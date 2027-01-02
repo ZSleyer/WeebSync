@@ -2,6 +2,7 @@
 package remote
 
 import (
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -10,15 +11,29 @@ import (
 	"github.com/ch4d1/weebsync/internal/netguard"
 )
 
-// HostKeyError aborts an SSH handshake whose host key is not the pinned one.
+// HostKeyError aborts a handshake whose SSH host key is not the pinned one, or
+// whose TLS certificate neither verifies nor is the pinned one.
 // Offered lets the caller show its fingerprint and pin the key after explicit
 // user approval; Stored is empty on first contact.
 type HostKeyError struct {
-	Offered string // base64 key the server presented
-	Stored  string // base64 pinned key, "" = first contact
+	Offered string // base64 key (SSH) or certificate pin (FTPS) the server presented
+	Stored  string // the pinned one in the same form, "" = first contact
+	// Cert is the offered certificate and CertErr why it does not verify;
+	// both nil for SSH.
+	Cert    *x509.Certificate
+	CertErr error
 }
 
+// Unwrap exposes the verification failure behind a refused certificate.
+func (e *HostKeyError) Unwrap() error { return e.CertErr }
+
 func (e *HostKeyError) Error() string {
+	if e.Cert != nil {
+		if e.Stored == "" {
+			return "server certificate not trusted - review its fingerprint and accept it"
+		}
+		return "server certificate changed - server renewed it or MITM"
+	}
 	if e.Stored == "" {
 		return "ssh host key not trusted yet - review its fingerprint and accept it"
 	}
@@ -70,7 +85,9 @@ type Config struct {
 	Password string
 	// HostKey is the pinned SSH host key (base64). Anything else the server
 	// presents - including first contact while this is empty - fails the
-	// dial with *HostKeyError until the user explicitly pins a key.
+	// dial with *HostKeyError until the user explicitly pins a key. For FTPS
+	// it is the pin (certPin) of a certificate the user accepted although it
+	// does not verify; certificates that verify need none.
 	HostKey string
 	// InsecureHostKey accepts any host key. One-shot CLI tools only,
 	// never the server.

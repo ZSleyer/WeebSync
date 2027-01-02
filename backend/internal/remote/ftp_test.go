@@ -178,3 +178,61 @@ func TestFTPSImplicitHandshakesFirst(t *testing.T) {
 		t.Error("explicit dial against an implicit server succeeded")
 	}
 }
+
+// A certificate nobody vouches for is offered for review before any
+// credentials go out, and only the exact one the user accepted connects.
+func TestFTPSUntrustedCertNeedsItsPin(t *testing.T) {
+	for _, implicit := range []bool{false, true} {
+		t.Run(fmt.Sprintf("implicit=%v", implicit), func(t *testing.T) {
+			f := newFakeFTP(t, true, implicit)
+			cfg := Config{Protocol: "ftps", Host: "127.0.0.1", Port: f.port(), Username: "u", Password: "secret"}
+			// no roots at all: the self-signed certificate verifies nowhere
+			dial := func(pin string, roots *x509.CertPool) error {
+				cfg.HostKey = pin
+				c, err := dialFTPTLS(cfg, roots, implicit)
+				if err == nil {
+					c.Close()
+				}
+				return err
+			}
+			none := x509.NewCertPool()
+			wrong := certPinPrefix + strings.Repeat("ab", 32)
+
+			var hk *HostKeyError
+			for _, c := range []struct{ pin, stored string }{
+				{"", ""},
+				{"AAAAC3NzaC1lZDI1NTE5", ""}, // an SSH key is no certificate pin
+				{wrong, wrong},
+			} {
+				hk = nil
+				if err := dial(c.pin, none); !errors.As(err, &hk) {
+					t.Fatalf("pin %q: err = %v, want HostKeyError", c.pin, err)
+				}
+				if hk.Stored != c.stored || hk.Cert == nil {
+					t.Errorf("pin %q: stored %q, cert %v", c.pin, hk.Stored, hk.Cert)
+				}
+			}
+			if credentialsSent(f.seen()) {
+				t.Fatalf("credentials went out: %v", f.seen())
+			}
+			if label, err := KeyLabel(hk.Offered); err != nil || !strings.HasPrefix(label, "SHA256 ") || strings.Count(label, ":") != 31 {
+				t.Errorf("label = %q, %v", label, err)
+			}
+			if err := dial(hk.Offered, none); err != nil {
+				t.Errorf("accepted certificate refused: %v", err)
+			}
+			// the provider installs a proper certificate later: no new review
+			if err := dial(wrong, f.roots); err != nil {
+				t.Errorf("verified certificate refused over an old pin: %v", err)
+			}
+		})
+	}
+}
+
+func TestKeyLabelRejectsBadCertPin(t *testing.T) {
+	for _, pin := range []string{certPinPrefix, certPinPrefix + "abcd", certPinPrefix + strings.Repeat("zz", 32)} {
+		if l, err := KeyLabel(pin); err == nil {
+			t.Errorf("KeyLabel(%q) = %q, want an error", pin, l)
+		}
+	}
+}

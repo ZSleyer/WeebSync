@@ -701,6 +701,39 @@
                 ],
                 "type": "object"
             },
+            "api.CertInfo": {
+                "properties": {
+                    "expired": {
+                        "type": "boolean"
+                    },
+                    "issuer": {
+                        "example": "CN=example.com",
+                        "type": "string"
+                    },
+                    "notAfter": {
+                        "type": "string"
+                    },
+                    "notBefore": {
+                        "type": "string"
+                    },
+                    "selfSigned": {
+                        "type": "boolean"
+                    },
+                    "subject": {
+                        "example": "CN=example.com",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "subject",
+                    "issuer",
+                    "notBefore",
+                    "notAfter",
+                    "selfSigned",
+                    "expired"
+                ],
+                "type": "object"
+            },
             "api.CommonDefaults": {
                 "properties": {
                     "airedMapping": {
@@ -1333,11 +1366,17 @@
             },
             "api.HostKeyConflict": {
                 "properties": {
+                    "cert": {
+                        "$ref": "#/components/schemas/api.CertInfo",
+                        "description": "Cert is set with the cert_ codes only."
+                    },
                     "code": {
-                        "description": "Code is host_key_unknown (first contact) or host_key_mismatch.",
+                        "description": "Code is host_key_unknown (first contact) or host_key_mismatch for SSH,\ncert_unknown or cert_mismatch (another one was accepted) for FTPS.",
                         "enum": [
                             "host_key_mismatch",
-                            "host_key_unknown"
+                            "host_key_unknown",
+                            "cert_mismatch",
+                            "cert_unknown"
                         ],
                         "example": "host_key_mismatch",
                         "type": "string"
@@ -1350,7 +1389,7 @@
                         "type": "string"
                     },
                     "newKey": {
-                        "description": "NewKey is the offered key (base64); echo it back to /trust-hostkey on\naccept so exactly the reviewed key gets pinned.",
+                        "description": "NewKey is the offered key (base64) or certificate pin; echo it back to /trust-hostkey on\naccept so exactly the reviewed key gets pinned.",
                         "type": "string"
                     },
                     "oldFingerprint": {
@@ -3039,7 +3078,7 @@
             "api.TrustHostKeyInput": {
                 "properties": {
                     "key": {
-                        "description": "Key is the base64 host key from the failed test's newKey field.",
+                        "description": "Key is the host key or certificate pin from the failed test's newKey field.",
                         "type": "string"
                     }
                 },
@@ -7219,7 +7258,7 @@
                         "type": "string"
                     },
                     "hostKey": {
-                        "description": "HostKey is the pinned SSH host key's fingerprint, empty while none is trusted",
+                        "description": "HostKey is the fingerprint of the pinned SSH host key, or of the FTPS\ncertificate the user accepted although it does not verify; empty while\nthere is none",
                         "example": "ssh-ed25519 SHA256:...",
                         "type": "string"
                     },
@@ -15462,7 +15501,7 @@
                                 }
                             }
                         },
-                        "description": "SSH host key unknown or changed"
+                        "description": "SSH host key or FTPS certificate not trusted"
                     },
                     "500": {
                         "content": {
@@ -15919,7 +15958,7 @@
                                 }
                             }
                         },
-                        "description": "SSH host key unknown or changed"
+                        "description": "SSH host key or FTPS certificate not trusted"
                     },
                     "500": {
                         "content": {
@@ -19623,7 +19662,7 @@
                                 }
                             }
                         },
-                        "description": "SSH host key unknown or changed"
+                        "description": "SSH host key or FTPS certificate not trusted"
                     },
                     "502": {
                         "content": {
@@ -19698,7 +19737,7 @@
                                 }
                             }
                         },
-                        "description": "SSH host key unknown or changed"
+                        "description": "SSH host key or FTPS certificate not trusted"
                     },
                     "502": {
                         "content": {
@@ -20535,7 +20574,7 @@
         },
         "/api/servers/{id}/test": {
             "post": {
-                "description": "Dials the server and lists its root path to validate the stored configuration. Never pins a host key; an unknown or changed SSH host key is reported as 409 with old/new fingerprints for explicit accept via /trust-hostkey.",
+                "description": "Dials the server and lists its root path to validate the stored configuration. Never pins a host key; an unknown or changed SSH host key, or an FTPS certificate that does not verify, is reported as 409 with old/new fingerprints for explicit accept via /trust-hostkey.",
                 "parameters": [
                     {
                         "description": "Server ID",
@@ -20586,7 +20625,7 @@
                                 }
                             }
                         },
-                        "description": "SSH host key unknown or changed"
+                        "description": "SSH host key or FTPS certificate not trusted"
                     },
                     "500": {
                         "content": {
@@ -20622,7 +20661,7 @@
         },
         "/api/servers/{id}/trust-hostkey": {
             "post": {
-                "description": "Pins the SSH host key the user explicitly accepted after reviewing its fingerprint.",
+                "description": "Pins the SSH host key, or the FTPS certificate that does not verify, the user explicitly accepted after reviewing its fingerprint.",
                 "parameters": [
                     {
                         "description": "Server ID",

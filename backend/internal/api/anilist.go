@@ -810,7 +810,7 @@ type catalogResponse struct {
 //	@Param			path	query		string	false	"Directory to list (defaults to the server root)"
 //	@Success		200		{object}	catalogResponse
 //	@Failure		404		{object}	ErrorResponse
-//	@Failure		409		{object}	HostKeyConflict	"SSH host key unknown or changed"
+//	@Failure		409		{object}	HostKeyConflict	"SSH host key or FTPS certificate not trusted"
 //	@Failure		502		{object}	ErrorResponse
 //	@Security		CookieAuth
 //	@Router			/api/servers/{id}/catalog [get]

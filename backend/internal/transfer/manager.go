@@ -1330,7 +1330,7 @@ const (
 	ErrCodeRenameFailed     = "rename_failed"     // the finished file cannot take its final name
 	ErrCodeAuthFailed       = "auth_failed"       // the remote server rejected the login
 	ErrCodeForeignTarget    = "foreign_target"    // the target holds a file the user may not replace
-	ErrCodeHostKey          = "host_key"          // the SSH host key is not trusted (yet) or changed
+	ErrCodeHostKey          = "host_key"          // the SSH host key or FTPS certificate is not trusted (yet) or changed
 	ErrCodePlainFTP         = "plain_ftp"         // the server is stored with unencrypted FTP
 	ErrCodeBlockedHost      = "blocked_host"      // the server's address is one netguard refuses
 )

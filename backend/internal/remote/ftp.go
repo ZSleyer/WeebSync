@@ -2,16 +2,20 @@ package remote
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net"
 	"net/textproto"
 	"path"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -52,6 +56,68 @@ func (c *ftpClient) Abort() {
 // connect instead of negotiating it with AUTH TLS.
 const implicitFTPSPort = 990
 
+// certPinPrefix tells a certificate pin from an SSH host key, which shares the
+// column and the review dialog.
+const certPinPrefix = "x509-sha256:"
+
+// certPin names one exact certificate by its SHA-256 fingerprint.
+func certPin(cert *x509.Certificate) string {
+	sum := sha256.Sum256(cert.Raw)
+	return certPinPrefix + hex.EncodeToString(sum[:])
+}
+
+// certPinLabel writes a pin the way FTP clients and openssl show the
+// fingerprint, so the two can be compared by eye.
+func certPinLabel(digest string) (string, error) {
+	sum, err := hex.DecodeString(digest)
+	if err != nil || len(sum) != sha256.Size {
+		return "", errors.New("invalid certificate fingerprint")
+	}
+	return "SHA256 " + strings.ReplaceAll(fmt.Sprintf("% x", sum), " ", ":"), nil
+}
+
+// ftpsTLSConfig checks certificate and host name against roots (nil = system
+// roots). Only when the user accepted one certificate that fails this check is
+// Go's own verification replaced, by one that lets through that exact
+// certificate or any that verifies normally.
+func ftpsTLSConfig(host, pin string, roots *x509.CertPool) *tls.Config {
+	c := &tls.Config{ServerName: host, RootCAs: roots, MinVersion: tls.VersionTLS12, ClientSessionCache: tls.NewLRUClientSessionCache(16)}
+	if pin == "" {
+		return c
+	}
+	c.InsecureSkipVerify = true //nolint:gosec // G402: VerifyConnection below does the check
+	// not VerifyPeerCertificate: that one is skipped on resumed sessions
+	c.VerifyConnection = func(cs tls.ConnectionState) error {
+		leaf := cs.PeerCertificates[0]
+		if certPin(leaf) == pin {
+			return nil
+		}
+		opts := x509.VerifyOptions{Roots: roots, DNSName: host, Intermediates: x509.NewCertPool()}
+		for _, ic := range cs.PeerCertificates[1:] {
+			opts.Intermediates.AddCert(ic)
+		}
+		if _, err := leaf.Verify(opts); err != nil {
+			return &tls.CertificateVerificationError{UnverifiedCertificates: cs.PeerCertificates, Err: err}
+		}
+		return nil
+	}
+	return c
+}
+
+// reviewableCert turns a failed certificate check into the HostKeyError the
+// user can review and accept; other errors pass through.
+func reviewableCert(err error, host, pin string) error {
+	var cv *tls.CertificateVerificationError
+	if !errors.As(err, &cv) || len(cv.UnverifiedCertificates) == 0 {
+		return err
+	}
+	leaf := cv.UnverifiedCertificates[0]
+	// security-relevant: refused certificate, UI must prompt accept/reject
+	slog.Warn("server certificate rejected", "audit", "host-key-reject",
+		"host", host, "reason", cv.Err, "offered", certPin(leaf))
+	return &HostKeyError{Offered: certPin(leaf), Stored: pin, Cert: leaf, CertErr: cv}
+}
+
 func dialFTP(cfg Config) (Client, error) {
 	return dialFTPTLS(cfg, nil, cfg.Port == implicitFTPSPort)
 }
@@ -60,13 +126,18 @@ func dialFTP(cfg Config) (Client, error) {
 // spelled out, so tests need neither port 990 nor a system-trusted certificate.
 func dialFTPTLS(cfg Config, roots *x509.CertPool, implicit bool) (Client, error) {
 	// FTPS: certificate and host name checked against the system roots (a
-	// private CA comes in through SSL_CERT_FILE / SSL_CERT_DIR), nothing
-	// older than TLS 1.2, and one session cache for the control and every
-	// data connection, which servers that insist on TLS session reuse need
+	// private CA comes in through SSL_CERT_FILE / SSL_CERT_DIR) or the one
+	// certificate the user accepted, nothing older than TLS 1.2, and one
+	// session cache for the control and every data connection, which servers
+	// that insist on TLS session reuse need
 	if cfg.Protocol != "ftps" {
 		return nil, ErrPlainFTP
 	}
-	tlsCfg := &tls.Config{ServerName: cfg.Host, RootCAs: roots, MinVersion: tls.VersionTLS12, ClientSessionCache: tls.NewLRUClientSessionCache(16)}
+	pin := cfg.HostKey
+	if !strings.HasPrefix(pin, certPinPrefix) {
+		pin = "" // an SSH key left over from another protocol vouches for nothing here
+	}
+	tlsCfg := ftpsTLSConfig(cfg.Host, pin, roots)
 	var dials atomic.Int32
 	nets := &connSet{}
 	opts := []ftp.DialOption{
@@ -113,7 +184,7 @@ func dialFTPTLS(cfg Config, roots *x509.CertPool, implicit bool) (Client, error)
 	}
 	conn, err := ftp.Dial(fmt.Sprintf("%s:%d", cfg.Host, cfg.Port), opts...)
 	if err != nil {
-		return nil, err
+		return nil, reviewableCert(err, cfg.Host, pin)
 	}
 	if err := conn.Login(cfg.Username, cfg.Password); err != nil {
 		conn.Quit()
@@ -122,7 +193,8 @@ func dialFTPTLS(cfg Config, roots *x509.CertPool, implicit bool) (Client, error)
 		if errors.As(err, &perr) && perr.Code == ftp.StatusNotLoggedIn {
 			return nil, &authError{err}
 		}
-		return nil, err
+		// after AUTH TLS the handshake runs with the first command, USER
+		return nil, reviewableCert(err, cfg.Host, pin)
 	}
 	return &ftpClient{conn: conn, nets: nets}, nil
 }

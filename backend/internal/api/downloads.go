@@ -111,7 +111,7 @@ type DownloadCreateResponse struct {
 // @Failure  400 {object} ErrorResponse
 // @Failure  401 {object} ErrorResponse
 // @Failure  404 {object} ErrorResponse
-// @Failure  409 {object} HostKeyConflict "SSH host key unknown or changed"
+// @Failure  409 {object} HostKeyConflict "SSH host key or FTPS certificate not trusted"
 // @Failure  500 {object} ErrorResponse
 // @Failure  502 {object} ErrorResponse
 // @Security CookieAuth
@@ -163,7 +163,7 @@ func writeEnqueueErr(w http.ResponseWriter, err error) {
 // @Success  201 {object} DownloadCreateResponse
 // @Failure  400 {object} ErrorResponse
 // @Failure  404 {object} ErrorResponse
-// @Failure  409 {object} HostKeyConflict "SSH host key unknown or changed"
+// @Failure  409 {object} HostKeyConflict "SSH host key or FTPS certificate not trusted"
 // @Failure  500 {object} ErrorResponse
 // @Failure  502 {object} ErrorResponse
 // @Security CookieAuth

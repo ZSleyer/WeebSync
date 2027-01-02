@@ -239,10 +239,13 @@ func hostKeyAlgorithms(pinned string, secure []string) []string {
 	return out
 }
 
-// KeyLabel renders a host key (base64 wire format) as "algo SHA256:..." for
-// display, e.g. "ssh-ed25519 SHA256:pnPn3SxYc...". Doubles as validation for
+// KeyLabel renders a host key (base64 wire format) or a certificate pin for
+// display, e.g. "ssh-ed25519 SHA256:pnPn3SxYc..." or "SHA256 ab:cd:...". Doubles as validation for
 // keys echoed back by the trust endpoint.
 func KeyLabel(b64 string) (string, error) {
+	if digest, ok := strings.CutPrefix(b64, certPinPrefix); ok {
+		return certPinLabel(digest)
+	}
 	raw, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
 		return "", fmt.Errorf("invalid host key: %w", err)

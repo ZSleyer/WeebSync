@@ -604,7 +604,7 @@ func browseMissing(err error) bool {
 // @Success  200 {array} remote.Entry
 // @Failure  401 {object} ErrorResponse
 // @Failure  404 {object} ErrorResponse
-// @Failure  409 {object} HostKeyConflict "SSH host key unknown or changed"
+// @Failure  409 {object} HostKeyConflict "SSH host key or FTPS certificate not trusted"
 // @Failure  502 {object} ErrorResponse
 // @Security CookieAuth
 // @Router   /api/servers/{id}/browse [get]

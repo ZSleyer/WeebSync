@@ -142,7 +142,10 @@ authorization grant, RFC 8628 (https://www.rfc-editor.org/rfc/rfc8628, read
 - TLS everywhere it applies: certificates and host names are verified
   against the system roots (add a private CA with `SSL_CERT_FILE` or
   `SSL_CERT_DIR`), TLS 1.2 at least, and there is no option to skip
-  verification. FTPS encrypts the data channel as well as the control
+  verification. An FTPS certificate that does not verify (self-signed, expired,
+  another name) is refused before any credentials are sent; the server's owner
+  can accept that exact certificate after reviewing its fingerprint, and any
+  other one is refused again. FTPS encrypts the data channel as well as the control
   connection.
 - SFTP host keys are pinned explicitly on first contact; the client offers no
   SHA-1 based algorithms and asks for the pinned key's type only.
